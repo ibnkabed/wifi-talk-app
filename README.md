@@ -1,0 +1,71 @@
+# WiFi Talk
+
+**Your iPhone becomes your Windows computer's keyboard, trackpad, microphone and speaker, over your Wi-Fi.**
+
+No AI model, no account, no cloud: the iPhone app and a tiny Windows companion talk directly over your local network. The companion is an icon beside the clock that does exactly what the phone says (type this, press these keys, move the mouse) and nothing else.
+
+## What it does
+
+Everything is on one screen of the iPhone app:
+
+- **Keyboard:** type in the box and every letter goes straight to the computer's active field, in any language the iPhone has. Below it are Esc, Tab, Ctrl, Shift, Alt and the arrow keys.
+- **Trackpad:** slide to move, tap to click, use two fingers to scroll and right-click, and long-press to drag.
+- **Clipboard:** copy the iPhone's clipboard to the computer, or get the computer's clipboard on the iPhone.
+- **Paste snippets:** saved texts typed into the computer with one tap.
+- **Files:** browse the computer's `Downloads\WiFi Talk` folder, fetch a file to the iPhone, or send a file, a photo or a camera shot to the computer.
+- **Microphone key:** the iPhone becomes the computer's microphone in every Windows app. This needs the free [VB-CABLE](https://vb-audio.com/Cable/) driver.
+- **Headphones key:** the computer's sound plays on the iPhone or its headphones.
+- **Restart and shut down**, with confirmation.
+
+## Install
+
+### Windows computer
+
+1. Download `WiFiTalk.exe` from this repository's latest release.
+2. Run it. It needs no installation and no administrator rights.
+   - Windows SmartScreen may warn that the program is unsigned. Choose **More info**, then **Run anyway**.
+   - When Windows Firewall asks, allow it on **private networks**.
+3. Its icon appears beside the clock. Click it to see the computer's address and a 6-digit PIN. Right-click it for:
+   - **Start with Windows**
+   - **Unpair all phones**
+   - **Close**
+
+### iPhone
+
+1. Download `WiFiTalk-unsigned.ipa` from this repository's latest release.
+2. Install it with [Sideloadly](https://sideloadly.io) and a free Apple ID. It needs iOS 17 or later.
+3. Open WiFi Talk, then enter the computer's address and PIN. Both devices must be on the same Wi-Fi.
+
+## Security
+
+- **Local network only:** the companion accepts connections only from the local network, never from the internet.
+- **Pairing:** a phone pairs once with the PIN shown on the computer, and then uses a private token. After five wrong PINs, pairing locks for a minute. **Unpair all phones** makes a new PIN and drops every paired phone.
+- **Fixed actions:** the companion runs only the fixed set of actions in [`windows/WiFiTalk.cs`](windows/WiFiTalk.cs), and nothing the phone could send runs a shell command or opens a program.
+
+## Build it yourself
+
+- **Windows:** run `windows/build.ps1`. It uses the C# compiler that ships with Windows, so there is no SDK to install. Then run `windows/test_companion.py` against the running program to check the protocol.
+- **iPhone:** [XcodeGen](https://github.com/yonaskolb/XcodeGen) with `ios/project.yml`; the app uses no third-party package. GitHub Actions builds both in [`.github/workflows/build.yml`](.github/workflows/build.yml), and [`.github/workflows/simulator-test.yml`](.github/workflows/simulator-test.yml) presses every control in the iOS simulator against `tests/mock_companion.py`.
+
+## Protocol
+
+There is one TCP connection on port 47831. Each frame is one byte of type, four bytes of big-endian length, then the payload:
+
+| Type | Direction | Payload |
+|---|---|---|
+| 1 | both | JSON |
+| 2 | phone → computer | The phone's microphone: float32, mono, 48 kHz |
+| 3 | computer → phone | The computer's sound: float32, stereo, 48 kHz |
+| 4 | both | A file being transferred, in pieces |
+
+The phone first sends `{"hello":{"pin":"123456"}}` (or a saved token), then actions such as:
+
+```json
+{"id": 7, "do": [{"t": "keys", "k": "ctrl+t"}, {"t": "text", "s": "Hello"}]}
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+Copyright (c) 2026 IbnKabed

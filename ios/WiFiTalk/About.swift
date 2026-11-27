@@ -1,0 +1,16 @@
+import SwiftUI
+
+/// What the app is, its source, and the copyright line.
+struct AboutSection: View {
+    var body: some View {
+        Section("About") {
+            Text("WiFi Talk turns your iPhone into your Windows computer's keyboard, trackpad, microphone and speaker, over your Wi-Fi.")
+                .font(.callout)
+            Text("Copyright (c) 2026 IbnKabed")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.layoutDirection, .leftToRight)
+        }
+    }
+}
