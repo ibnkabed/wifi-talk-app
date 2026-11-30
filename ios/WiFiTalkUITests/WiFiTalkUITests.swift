@@ -89,6 +89,20 @@ final class WiFiTalkUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.8)
     }
 
+    /// Types slowly, one character at a time, and retries until the field holds exactly the text: the slow
+    /// simulator on CI sometimes drops a key on the number pad.
+    private func enter(_ field: XCUIElement, _ text: String) {
+        for _ in 0..<3 {
+            field.tap()
+            if let old = field.value as? String, !old.isEmpty, old != field.placeholderValue {
+                field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count))
+            }
+            for ch in text { field.typeText(String(ch)); Thread.sleep(forTimeInterval: 0.15) }
+            if field.value as? String == text { return }
+        }
+        XCTFail("could not type \(text)")
+    }
+
     // MARK: the tests
 
     func test01_PairsWithTheComputer() {
@@ -96,10 +110,9 @@ final class WiFiTalkUITests: XCTestCase {
         if !app.buttons["connection"].waitForExistence(timeout: 3) {
             let fields = app.textFields
             XCTAssertTrue(fields.element(boundBy: 0).waitForExistence(timeout: 10))
-            fields.element(boundBy: 0).tap()
-            fields.element(boundBy: 0).typeText("127.0.0.1")
-            fields.element(boundBy: 1).tap()
-            fields.element(boundBy: 1).typeText("123456")
+            enter(fields.element(boundBy: 0), "127.0.0.1")
+            enter(fields.element(boundBy: 1), "123456")
+            XCTAssertTrue(app.buttons["Connect"].isEnabled, "Connect stays off")
             app.buttons["Connect"].tap()
         }
         XCTAssertTrue(app.buttons["connection"].waitForExistence(timeout: 15), "the main screen did not open after pairing")
