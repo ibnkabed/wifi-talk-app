@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Files received from the computer, shared from the app to any other app. -->
+    <files-path name="received" path="received/" />
+</paths>

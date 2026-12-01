@@ -1,0 +1,77 @@
+# Android app: builds the debug APK on every push, then runs it in an Android emulator: the instrumented UI tests
+# (android/app/src/androidTest) press every control against tests/mock_companion.py, a stand-in for the Windows
+# companion, and keep a screenshot of each step. The signed release APK is built
+# by the author with the release key, which is never in this repository.
+name: Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Build the debug APK and the test APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/WiFiTalk-debug.apk"
+
+      - name: Start the stand-in computer
+        working-directory: .
+        run: |
+          nohup python3 tests/mock_companion.py > mock.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:47832/stats && exit 0; sleep 1; done
+          cat mock.log; exit 1
+
+      - name: Enable KVM for the emulator
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the UI tests in an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          working-directory: android
+          script: |
+            adb shell settings put system screen_off_timeout 1800000
+            ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || (adb logcat -d -t 400 > ../logcat.txt; exit 1)
+            mkdir -p ../screens && adb pull /sdcard/Android/data/com.ibnkabed.wifitalk/files/uitest ../screens || true
+
+      - name: Upload the APK, screenshots and test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            ${{ runner.temp }}/WiFiTalk-debug.apk
+            screens
+            logcat.txt
+            mock.log
+            android/app/build/reports/androidTests

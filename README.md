@@ -1,12 +1,12 @@
 # WiFi Talk
 
-**Your iPhone becomes your Windows computer's keyboard, trackpad, microphone and speaker, over your Wi-Fi.**
+**Your iPhone or Android phone becomes your Windows computer's keyboard, trackpad, microphone and speaker, over your Wi-Fi.**
 
-No AI model, no account, no cloud: the iPhone app and a tiny Windows companion talk directly over your local network. The companion is an icon beside the clock that does exactly what the phone says (type this, press these keys, move the mouse) and nothing else.
+No AI model, no account, no cloud: the phone app (iPhone or Android) and a tiny Windows companion talk directly over your local network. The companion is an icon beside the clock that does exactly what the phone says (type this, press these keys, move the mouse) and nothing else.
 
 ## What it does
 
-Everything is on one screen of the iPhone app:
+Everything is on one screen of the phone app, the same on iPhone and Android:
 
 - **Keyboard:** type in the box and every letter goes straight to the computer's active field, in any language the iPhone has. Below it are Esc, Tab, Ctrl, Shift, Alt and the arrow keys.
 - **Trackpad:** slide to move, tap to click, use two fingers to scroll and right-click, and long-press to drag.
@@ -36,6 +36,10 @@ Everything is on one screen of the iPhone app:
 2. Install it with [Sideloadly](https://sideloadly.io) and a free Apple ID. It needs iOS 17 or later.
 3. Open WiFi Talk, then enter the computer's address and PIN. Both devices must be on the same Wi-Fi.
 
+### Android
+
+Download `WiFiTalk.apk` from the same release and open it on the phone (allow installing from your browser or file manager once). Enter the computer's address and the PIN its window shows.
+
 ## Security
 
 - **Local network only:** the companion accepts connections only from the local network, never from the internet.
@@ -45,6 +49,7 @@ Everything is on one screen of the iPhone app:
 ## Build it yourself
 
 - **Windows:** run `windows/build.ps1`. It uses the C# compiler that ships with Windows, so there is no SDK to install. Then run `windows/test_companion.py` against the running program to check the protocol.
+- **Android:** [`android/`](android), Kotlin and Jetpack Compose with Gradle. [`.github/workflows/android.yml`](.github/workflows/android.yml) builds it and presses every control in an Android emulator against the same `tests/mock_companion.py`.
 - **iPhone:** [XcodeGen](https://github.com/yonaskolb/XcodeGen) with `ios/project.yml`; the app uses no third-party package. GitHub Actions builds both in [`.github/workflows/build.yml`](.github/workflows/build.yml), and [`.github/workflows/simulator-test.yml`](.github/workflows/simulator-test.yml) presses every control in the iOS simulator against `tests/mock_companion.py`.
 
 ## Protocol
@@ -72,6 +77,7 @@ Copyright (c) 2026 IbnKabed
 
 ## خريطة الملفات
 
+- `android/` — أساسي: تطبيق Android بـ Kotlin وCompose؛ و`android/build` و`android/app/build` مولَّد.
 - `ios/` — أساسي: كود تطبيق iPhone.
 - `windows/` — أساسي: رفيق الكمبيوتر؛ و`windows/WiFiTalk.exe` مولَّد من البناء، خارج Git.
 - `tests/` — أساسي: الاختبارات.
