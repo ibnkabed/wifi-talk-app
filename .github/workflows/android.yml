@@ -61,6 +61,7 @@ jobs:
           working-directory: android
           script: |
             adb shell settings put system screen_off_timeout 1800000
+            adb shell settings put global hide_error_dialogs 1
             ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch ../failed
             adb logcat -d -t 400 > ../logcat.txt || true
             mkdir -p ../screens && adb pull /sdcard/Android/data/com.ibnkabed.wifitalk/files/uitest ../screens || true
