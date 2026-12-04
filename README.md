@@ -74,13 +74,3 @@ The phone first sends `{"hello":{"pin":"123456"}}` (or a saved token), then acti
 MIT. See [LICENSE](LICENSE).
 
 Copyright (c) 2026 IbnKabed
-
-## خريطة الملفات
-
-- `android/` — أساسي: تطبيق Android بـ Kotlin وCompose؛ و`android/build` و`android/app/build` مولَّد.
-- `ios/` — أساسي: كود تطبيق iPhone.
-- `windows/` — أساسي: رفيق الكمبيوتر؛ و`windows/WiFiTalk.exe` مولَّد من البناء، خارج Git.
-- `tests/` — أساسي: الاختبارات.
-- `.github/` — أساسي: بناء IPA على GitHub Actions.
-- `backups/` — بيانات: النسخة الاحتياطية الواحدة يجددها حارس المشاريع، خارج Git.
-- `exports/` — مولَّد: مخرجات تصدير محلية، خارج Git ويجوز حذفها.
