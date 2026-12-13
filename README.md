@@ -4,9 +4,9 @@
 
 No AI model, no account, no cloud: the phone app (iPhone or Android) and a tiny Windows companion talk directly over your local network. The companion is an icon beside the clock that does exactly what the phone says (type this, press these keys, move the mouse) and nothing else.
 
-[![Watch the WiFi Talk demo](docs/demo.gif)](https://youtu.be/OTKuT3QHcYg)
+[![Watch the WiFi Talk demo](docs/demo.gif)](https://youtu.be/vvNPn9AKAVw)
 
-**[Watch the full video with sound on YouTube](https://youtu.be/OTKuT3QHcYg)** (Arabic narration).
+**[Watch the full video on YouTube](https://youtu.be/vvNPn9AKAVw)**.
 
 ## What it does
 
