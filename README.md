@@ -34,11 +34,16 @@ Everything is on one screen of the phone app, the same on iPhone and Android:
    - **Unpair all phones**
    - **Close**
 
-### iPhone
+### iPhone (from the same Windows PC)
 
-1. Download `WiFiTalk-unsigned.ipa` from this repository's latest release.
-2. Install it with [Sideloadly](https://sideloadly.io) and a free Apple ID. It needs iOS 17 or later.
-3. Open WiFi Talk, then enter the computer's address and PIN. Both devices must be on the same Wi-Fi.
+1. Download [Downloadal.exe](https://github.com/ibnkabed/wifi-talk-app/releases/latest/download/Downloadal.exe), the free tool for **installing iOS apps from Windows**. It needs Apple Devices (or iTunes) from the Microsoft Store. Windows SmartScreen may warn that it is unsigned: choose **More info**, then **Run anyway**.
+2. Connect the iPhone by cable and unlock it, open Downloadal, type your Apple Account (a free one is enough) and press **Install** beside WiFi Talk. Downloadal downloads `WiFiTalk-unsigned.ipa` from this repository's latest release, checks its SHA-256, signs it with your account and installs it. It needs iOS 17 or later.
+3. The first time, on the iPhone: turn on Developer Mode (Settings › Privacy & Security), then trust your account (Settings › General › VPN & Device Management).
+4. Open WiFi Talk, then enter the computer's address and PIN. Both devices must be on the same Wi-Fi.
+
+With a free Apple Account an installed app runs for 7 days. Downloadal renews it by itself while it runs and the iPhone is on the same Wi-Fi (or the cable). Your password goes to Apple only, and is kept in Windows Credential Manager only if you tick "Remember". Downloadal's source code is in [ibnkabed/locational-pro](https://github.com/ibnkabed/locational-pro) (`core/`, `downloadal/`).
+
+On a Mac, or to use another sideloading tool, `WiFiTalk-unsigned.ipa` stays in the release.
 
 ### Android
 

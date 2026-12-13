@@ -1,4 +1,4 @@
-# WiFi Talk (no AI model): builds the unsigned iPhone IPA (for Sideloadly) and the Windows companion WiFiTalk.exe.
+# WiFi Talk (no AI model): builds the unsigned iPhone IPA (installed with Downloadal) and the Windows companion WiFiTalk.exe.
 # A pushed tag v* attaches both to a GitHub Release.
 name: Build WiFi Talk
 
