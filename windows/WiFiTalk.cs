@@ -170,10 +170,7 @@ namespace WiFiTalk
                 { store.Reset(); server.DropAll(); Refresh(); ShowInfo(); }
             });
             m.Items.Add(new ToolStripSeparator());
-            m.Items.Add("Close WiFi Talk", null, (s, e) =>
-            {
-                if (Ask("Close WiFi Talk?")) Quit();
-            });
+            m.Items.Add("Close WiFi Talk", null, (s, e) => Quit());   // Closes at once, with no confirmation box (owner 2026-12-16, windows-dev.md)
         }
 
         static bool Ask(string text)
