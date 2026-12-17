@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Downloadal"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 APP_ID = "IbnKabed.Downloadal"
 SERVICE = "Downloadal"          # the name dlcore keeps its sign-in data under, in Windows Credential Manager
 
