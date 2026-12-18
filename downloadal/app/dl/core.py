@@ -34,9 +34,29 @@ def run_simple(args: list[str], timeout: float = 60) -> dict:
     return last
 
 
+def fix_text(text):
+    """A non-Latin iPhone name (Arabic, Chinese, ...) reaches dlcore as UTF-8 read as cp1252 («Ø§Ø¨Ù…»): undo that
+    when it undoes cleanly. Bytes cp1252 leaves undefined (0x81, 0x8D, ...) come through as U+0081 and the like."""
+    if not isinstance(text, str):
+        return text
+    raw = bytearray()
+    for ch in text:
+        try:
+            raw += ch.encode("cp1252")
+        except UnicodeEncodeError:
+            if ord(ch) > 0xFF:
+                return text
+            raw.append(ord(ch))
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return text
+
+
 def devices() -> list[dict]:
     result = run_simple(["devices"], timeout=30)
-    return result.get("devices", []) if result.get("event") == "devices" else []
+    found = result.get("devices", []) if result.get("event") == "devices" else []
+    return [{**d, "name": fix_text(d.get("name"))} for d in found]
 
 
 class Job:

@@ -37,7 +37,7 @@ Everything is on one screen of the phone app, the same on iPhone and Android:
 ### iPhone (from the same Windows PC)
 
 1. Download [Downloadal.exe](https://github.com/ibnkabed/wifi-talk-app/releases/latest/download/Downloadal.exe), the free tool for **installing iOS apps from Windows**. It needs Apple Devices (or iTunes) from the Microsoft Store. Windows SmartScreen may warn that it is unsigned: choose **More info**, then **Run anyway**.
-2. Connect the iPhone by cable and unlock it, open Downloadal, type your Apple Account (a free one is enough) and press **Install** beside WiFi Talk. Downloadal downloads `WiFiTalk-unsigned.ipa` from this repository's latest release, checks its SHA-256, signs it with your account and installs it. It needs iOS 17 or later.
+2. Download [`WiFiTalk-unsigned.ipa`](https://github.com/ibnkabed/wifi-talk-app/releases/latest/download/WiFiTalk-unsigned.ipa): Downloadal picks it up from your Downloads folder by itself. Connect the iPhone by cable and unlock it, type your Apple Account in Downloadal (a free one is enough) and press **Install** beside WiFi Talk. Downloadal signs it with your account and installs it. It needs iOS 17 or later.
 3. The first time, on the iPhone: turn on Developer Mode (Settings › Privacy & Security), then trust your account (Settings › General › VPN & Device Management).
 4. Open WiFi Talk, then enter the computer's address and PIN. Both devices must be on the same Wi-Fi.
 

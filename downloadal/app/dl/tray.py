@@ -1,6 +1,7 @@
 """Tray icon: Downloadal's master switch.
 
-The mark is white; a red dot means an app needs the user (a renewal failed or Apple wants a new sign-in).
+The mark is white; a red dot means an app needs the user (a renewal failed, Apple wants a new sign-in, or an app
+stops within 12 hours because its iPhone could not be reached).
 Left click toggles the window. Menu: open, renew now, then Quit last (asks first).
 """
 from __future__ import annotations

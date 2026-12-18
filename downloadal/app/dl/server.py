@@ -25,7 +25,7 @@ def ui_language() -> str:
 
 def build_app(manager, window=None, secret: str | None = None, autostart=None):
     from fastapi import Body, FastAPI, Request
-    from fastapi.responses import HTMLResponse, JSONResponse
+    from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
     from fastapi.staticfiles import StaticFiles
 
     secret = secret or secrets.token_urlsafe(24)
@@ -79,6 +79,28 @@ def build_app(manager, window=None, secret: str | None = None, autostart=None):
         manager.forget_app(str(body.get("app")), str(body.get("udid")))
         return view()
 
+    @app.post("/api/add-file")
+    def add_file():
+        """Asks the user for an IPA file (the window's own file dialog) and adds it."""
+        picked = window.pick_ipa() if window and hasattr(window, "pick_ipa") else None
+        if not picked:
+            return view()
+        added, error = manager.add_file(picked)
+        return JSONResponse(view(error=error, added=added and added["key"]), 400 if error else 200)
+
+    @app.post("/api/remove")
+    def remove(body: dict = Body(...)):
+        manager.remove_app(str(body.get("app")))
+        return view()
+
+    @app.post("/api/open-downloads")
+    def open_downloads():
+        try:
+            os.startfile(str(manager.library.watch))   # noqa: S606 - the user's own Downloads folder
+        except OSError:
+            pass
+        return view()
+
     @app.post("/api/sign-out")
     def sign_out():
         manager.sign_out()
@@ -112,6 +134,13 @@ def build_app(manager, window=None, secret: str | None = None, autostart=None):
     def index():
         page = (STATIC / "index.html").read_text(encoding="utf-8")
         return page.replace("{{SECRET}}", secret).replace("{{LANG}}", lang).replace("{{DIR}}", "rtl" if lang == "ar" else "ltr")
+
+    @app.get("/icon/{key}")
+    def icon(key: str):
+        path = manager.library.icon(key)
+        if path is None:
+            return JSONResponse({"error": "no icon"}, 404)
+        return FileResponse(str(path), media_type="image/png", headers={"Cache-Control": "no-cache"})
 
     app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
     return app

@@ -1,4 +1,4 @@
-"""Downloadal: installs IbnKabed's iPhone apps from Windows with a free Apple Account, and renews them.
+"""Downloadal: installs iPhone apps (IPA files the user downloads) from Windows with a free Apple Account, and renews them.
 
 Tray icon + flyout window + local server, in one process. A second start only shows the window of the copy
 already running. `--show` opens the window at start; `--background` starts hidden (used at sign-in to Windows).
@@ -82,7 +82,7 @@ def selftest() -> int:
         import uvicorn  # noqa: F401
         import webview  # noqa: F401
 
-        from dl import catalog, core, flyout, manager, server, tray  # noqa: F401
+        from dl import core, flyout, library, manager, server, tray  # noqa: F401
         assert (paths.STATIC / "index.html").exists()
         version = core.run_simple(["version"])
         assert version.get("event") == "version", version
@@ -137,6 +137,8 @@ def main(argv: list[str]) -> int:
     manager.listeners.append(tray.update)
     tray.update(manager)
     threading.Thread(target=manager.run_renewals, name="renewals", daemon=True).start()
+    manager.on_added.append(lambda added: flyout.show())      # a new IPA in Downloads: show it at once
+    threading.Thread(target=manager.run_watch, name="watch", daemon=True).start()
 
     app = build_app(manager, window=flyout, secret=secret, autostart=set_autostart)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None, access_log=False))

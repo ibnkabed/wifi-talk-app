@@ -1,4 +1,7 @@
-"""What Downloadal does: installs apps, remembers them, and renews them before Apple's 7 days end.
+"""What Downloadal does: installs the apps the user brought, remembers them, and renews them before Apple's 7 days end.
+
+Downloadal holds no apps of its own: the library (library.py) is the IPA files the user downloaded, picked up from
+the Downloads folder by itself or added by hand.
 
 An app installed with a free Apple Account stops opening 7 days after it was signed. Downloadal renews each
 app it installed every `renew_every_days` days (a setting, 5 by default, 1 to 6; owner 2026-12-17), whenever the
@@ -14,7 +17,8 @@ import logging
 import threading
 import time
 
-from . import catalog, core
+from . import core
+from .library import Library
 from .paths import DATA, SERVICE
 
 log = logging.getLogger("dl.manager")
@@ -24,10 +28,23 @@ VALID_S = 7 * DAY
 RENEW_EVERY_DAYS = 5     # default for the setting renew_every_days
 RENEW_DAYS_RANGE = range(1, 7)   # renewing on day 7 or later would be too late: the app stops at 7
 CHECK_EVERY_S = 20 * 60
+WATCH_EVERY_S = 2
 SETTINGS = DATA / "settings.json"
 INSTALLED = DATA / "installed.json"
 SETTING_KEYS = ("apple_id", "remember", "autostart", "auto_renew", "renew_every_days")
 APPLE_LIMIT = 3          # apps a free Apple Account may keep on one iPhone at a time
+WARN_LEFT_S = 12 * 3600  # an app that is about to stop (or stopped) without being renewed turns the tray red
+
+
+def classify(error) -> str | None:
+    """A failed renewal's error as what the user sees: a new sign-in, or None for a passing failure (the iPhone out
+    of reach) that is simply tried again, or the error itself."""
+    text = str(error or "")
+    if text in ("needs-sign-in", "no password") or text.startswith("no saved sign-in"):
+        return "needs-sign-in"
+    if "not connected" in text:
+        return None
+    return text or "failed"
 
 
 def _read(path, default):
@@ -45,12 +62,16 @@ def _write(path, value) -> None:
 
 
 class Manager:
-    def __init__(self, listeners=None) -> None:
+    def __init__(self, listeners=None, library: Library | None = None) -> None:
         self.settings: dict = {"apple_id": "", "remember": True, "autostart": True, "auto_renew": True,
                                "renew_every_days": RENEW_EVERY_DAYS, **_read(SETTINGS, {})}
         self.installed: list[dict] = _read(INSTALLED, [])
+        self.library = library or Library()
+        if self.library.migrate(self.installed):
+            _write(INSTALLED, self.installed)
+        self.on_added = []                    # called with the apps just picked up from Downloads
         self.job: core.Job | None = None
-        self.phase: dict | None = None        # downloading, before the job starts
+        self.phase: dict | None = None        # kept for the page; installs start at once (the IPA is local)
         self.devices: list[dict] = []
         self.listeners = listeners or []
         self._lock = threading.RLock()
@@ -58,14 +79,17 @@ class Manager:
 
     # ---------- state for the page ----------
     def attention(self) -> bool:
-        return any(r.get("attention") for r in self.installed)
+        """An app needs the user: a renewal stopped, or it ends within 12 hours (or ended) though it is renewed."""
+        soon = time.time() + WARN_LEFT_S
+        return any(r.get("attention") or (r.get("saved") and self.settings.get("auto_renew", True)
+                                          and r.get("expires_at", soon + 1) <= soon) for r in self.installed)
 
     def state(self) -> dict:
         with self._lock:
             now = time.time()
             installed = [{**r, "left_s": max(0, r.get("expires_at", 0) - now)} for r in self.installed]
             return {"settings": {k: self.settings.get(k) for k in SETTING_KEYS} | {"renew_every_days": self.renew_days()},
-                    "apps": catalog.APPS, "installed": installed, "devices": self.devices,
+                    "apps": self.library.apps(), "watch": str(self.library.watch), "installed": installed, "devices": self.devices,
                     "job": self.job.snapshot() if self.job else None, "phase": self.phase,
                     "limit": APPLE_LIMIT, "busy": self.busy()}
 
@@ -110,6 +134,41 @@ class Manager:
             self.installed = [r for r in self.installed if not (r["app"] == app_key and r["udid"] == udid)]
             _write(INSTALLED, self.installed)
 
+    # ---------- the library ----------
+    def add_file(self, path) -> tuple[dict | None, str | None]:
+        from pathlib import Path
+        try:
+            return self.library.add(Path(path)), None
+        except (ValueError, OSError) as error:
+            return None, str(error)
+
+    def remove_app(self, app_key: str) -> None:
+        """Takes the app out of Downloadal: it is no longer renewed (it keeps working on the iPhone until it expires)."""
+        with self._lock:
+            if self.job and self.job.running and self.job.app_key == app_key:
+                return
+            self.installed = [r for r in self.installed if r["app"] != app_key]
+            _write(INSTALLED, self.installed)
+            self.library.remove(app_key)
+
+    def watch_once(self) -> list[dict]:
+        added = self.library.scan()
+        if added:
+            for listener in self.on_added:
+                try:
+                    listener(added)
+                except Exception:  # noqa: BLE001
+                    log.exception("on_added")
+            self._notify()
+        return added
+
+    def run_watch(self) -> None:
+        while not self._stop.wait(WATCH_EVERY_S):
+            try:
+                self.watch_once()
+            except Exception:  # noqa: BLE001
+                log.exception("watch")
+
     # ---------- devices ----------
     def refresh_devices(self) -> list[dict]:
         found = core.devices()
@@ -120,43 +179,21 @@ class Manager:
     # ---------- install / renew ----------
     def install(self, app_key: str, udid: str, apple_id: str, remember: bool, renewal: bool = False) -> str | None:
         """Starts an install; returns an error code, or None when it started."""
-        app = catalog.BY_KEY.get(app_key)
-        if app is None:
+        app = self.library.get(app_key)
+        ipa = self.library.ipa(app_key)
+        if app is None or not ipa.exists():
+            if renewal:
+                self._mark(app_key, udid, "missing-ipa")
             return "unknown-app"
         with self._lock:
             if self.busy():
                 return "busy"
-            self.phase = {"app": app_key, "udid": udid, "step": "downloading", "progress": 0.0, "renewal": renewal}
             if not renewal:
                 self.save_settings(apple_id=apple_id, remember=remember)
-        threading.Thread(target=self._run, args=(app, udid, apple_id, remember, renewal), daemon=True).start()
-        return None
-
-    def _run(self, app, udid, apple_id, remember, renewal) -> None:
-        def progress(value):
-            with self._lock:
-                if self.phase:
-                    self.phase["progress"] = value
-        try:
-            ipa = catalog.fetch(app, progress)
-        except Exception as error:  # noqa: BLE001
-            log.warning("download %s: %s", app["key"], error)
-            with self._lock:
-                self.phase = {**(self.phase or {}), "error": f"download: {error}", "step": "failed"}
-            self._mark(app["key"], udid, f"download: {error}") if renewal else None
-            self._notify()
-            threading.Timer(15, self._clear_phase).start()
-            return
-        with self._lock:
-            self.phase = None
-            self.job = core.Job(app["key"], udid, apple_id, ipa, SERVICE, remember=remember, saved=renewal,
+            self.job = core.Job(app_key, udid, apple_id, ipa, SERVICE, remember=remember, saved=renewal,
                                 on_end=lambda job: self._ended(job, app, remember, renewal))
         self._notify()
-
-    def _clear_phase(self) -> None:
-        with self._lock:
-            if self.phase and self.phase.get("step") == "failed":
-                self.phase = None
+        return None
 
     def _mark(self, app_key, udid, attention) -> None:
         with self._lock:
@@ -184,7 +221,7 @@ class Manager:
             if renewal:
                 threading.Timer(10, self.renew_now).start()     # the next app that is due, if any
         elif renewal:
-            self._mark(app["key"], job.udid, snap.get("error") or "failed")
+            self._mark(app["key"], job.udid, classify(snap.get("error")))
         self._notify()
 
     def answer(self, payload: dict) -> None:
@@ -205,7 +242,7 @@ class Manager:
             every = self.renew_days() * DAY
             return sorted((r for r in self.installed
                            if r.get("saved") and now - r.get("installed_at", r.get("expires_at", 0) - VALID_S) >= every
-                           and r.get("attention") != "needs-sign-in"),
+                           and r.get("attention") not in ("needs-sign-in", "missing-ipa")),
                           key=lambda r: r.get("expires_at", 0))
 
     def renew_now(self) -> int:

@@ -25,7 +25,14 @@ select,input[type=email],input[type=password],input[type=text] { width:100%; hei
 .check { display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); margin-top:6px; }
 .list { flex:1; min-height:0; overflow:auto; padding:4px 12px 8px; }
 .app { display:flex; gap:10px; align-items:center; padding:9px; margin-top:6px; border-radius:10px; background:var(--card); border:1px solid var(--line); }
-.app img { width:44px; height:44px; border-radius:10px; flex:none; }
+.app img, .app .ph { width:44px; height:44px; border-radius:10px; flex:none; }
+.app .ph { display:grid; place-items:center; background:var(--accent); color:#fff; font-weight:700; font-size:18px; }
+.x { border:0; background:none; color:var(--muted); font-size:16px; padding:2px 4px; border-radius:6px; }
+.x:hover { background:var(--hover); color:var(--text); }
+.empty { text-align:center; color:var(--muted); font-size:12.5px; padding:18px 10px 6px; }
+.empty b { display:block; color:var(--text); font-size:14px; margin-bottom:4px; }
+.adds { display:flex; gap:8px; justify-content:center; margin:8px 12px 0; }
+.app.new { border-color:var(--accent); }
 .app .t { flex:1; min-width:0; } .app .n { font-weight:600; } .app .a { font-size:12px; color:var(--muted); }
 .st { font-size:11.5px; margin-top:2px; } .st.ok { color:var(--ok); } .st.bad { color:var(--red); } .st.warn { color:var(--warn); }
 .go { border:0; border-radius:8px; background:var(--accent); color:#fff; padding:6px 12px; font-weight:600; white-space:nowrap; }
@@ -55,6 +62,8 @@ select,input[type=email],input[type=password],input[type=text] { width:100%; hei
 <div class="warnbox" id="limit" hidden></div>
 
 <div class="list" id="apps"></div>
+<div class="warnbox" id="adderr" hidden></div>
+<div class="adds"><button class="ghost" id="addfile"></button><button class="ghost" id="opendl"></button></div>
 <div class="note" id="notes"></div>
 <div class="foot"><label class="check" style="justify-content:center"><input type="checkbox" id="autostart"><span id="l-autostart"></span></label>
   <label class="check" style="justify-content:center"><input type="checkbox" id="autorenew"><span id="l-autorenew"></span>
@@ -68,6 +77,7 @@ const SECRET = document.querySelector('meta[name="dl"]').content;
 const AR = document.documentElement.lang === "ar";
 const T = (en, ar) => AR ? ar : en;
 const $ = id => document.getElementById(id);
+let armed = "", addError = "";
 let S = null, selected = localStorage.getItem("udid") || "", typing = false;
 
 async function api(path, body) {
@@ -89,9 +99,11 @@ function texts() {
   $("every").innerHTML = [1, 2, 3, 4, 5, 6].map(d => `<option value="${d}">${AR ? dayWord(d) : d === 1 ? "1 day" : `${d} days`}</option>`).join("");
   $("l-autostart").textContent = T("Start with Windows (renewals need it)", "يعمل مع بدء Windows (يلزم للتجديد)");
   $("signout").textContent = T("Forget the saved password", "انسَ كلمة المرور المحفوظة");
+  $("addfile").textContent = T("Add an IPA file…", "أضف ملف IPA…");
+  $("opendl").textContent = T("Open Downloads", "افتح التنزيلات");
   $("notes").innerHTML = T(
-    "Your password goes to Apple only. With a free Apple Account an app works for 7 days; Downloadal renews it by itself (every 5 days unless you change it below) while it runs and the iPhone is on the same Wi-Fi or on the cable. Apple allows 3 such apps on one iPhone. First time: turn on <b>Developer Mode</b> (Settings › Privacy &amp; Security) and trust your account (Settings › General › VPN &amp; Device Management).",
-    "كلمة المرور تذهب إلى Apple وحدها. بحساب Apple المجاني يعمل التطبيق 7 أيام، ويجدده Downloadal تلقائيًا (كل 5 أيام ما لم تغيّرها في الأسفل) ما دام يعمل والجوال على شبكة Wi-Fi نفسها أو بالكابل. تسمح Apple بثلاثة تطبيقات كهذه على الجوال الواحد. أول مرة: فعّل <b>وضع المطوّر</b> (الإعدادات › الخصوصية والأمن) ثم وثّق حسابك (الإعدادات › عام › إدارة VPN والجهاز).");
+    "Download an app's IPA and Downloadal picks it up from your Downloads folder. Your password goes to Apple only. With a free Apple Account an app works for 7 days; Downloadal renews it by itself (every 5 days unless you change it below) while it runs and the iPhone is on the same Wi-Fi or on the cable. Apple allows 3 such apps on one iPhone. First time: turn on <b>Developer Mode</b> (Settings › Privacy &amp; Security) and trust your account (Settings › General › VPN &amp; Device Management).",
+    "نزّل ملف IPA لأي تطبيق فيلتقطه Downloadal من مجلد التنزيلات. كلمة المرور تذهب إلى Apple وحدها. بحساب Apple المجاني يعمل التطبيق 7 أيام، ويجدده Downloadal تلقائيًا (كل 5 أيام ما لم تغيّرها في الأسفل) ما دام يعمل والجوال على شبكة Wi-Fi نفسها أو بالكابل. تسمح Apple بثلاثة تطبيقات كهذه على الجوال الواحد. أول مرة: فعّل <b>وضع المطوّر</b> (الإعدادات › الخصوصية والأمن) ثم وثّق حسابك (الإعدادات › عام › إدارة VPN والجهاز).");
 }
 
 function stepText(step) {
@@ -106,6 +118,8 @@ function errText(e) {
   if (e === "needs-sign-in") return T("Apple asks you to sign in again: press Install.", "تطلب Apple تسجيل الدخول من جديد: اضغط «ثبّت».");
   if (e === "busy") return T("Another install is running.", "يوجد تثبيت آخر جارٍ.");
   if (e === "apple-id") return T("Type your Apple Account email.", "اكتب بريد حساب Apple.");
+  if (e === "missing-ipa") return T("The app's file is missing: download its IPA again.", "ملف التطبيق مفقود: نزّل ملف IPA الخاص به من جديد.");
+  if (e === "unknown-app") return T("This app is no longer in Downloadal.", "لم يعد هذا التطبيق في Downloadal.");
   return e;
 }
 
@@ -130,16 +144,36 @@ function render() {
   $("limit").textContent = T(`Apple allows ${S.limit} apps from a free account on one iPhone. Delete one from the iPhone before adding another.`,
     `تسمح Apple بـ ${S.limit} تطبيقات من الحساب المجاني على الجوال الواحد. احذف واحدًا من الجوال قبل إضافة غيره.`);
   // apps
-  $("apps").innerHTML = S.apps.map(a => {
+  const SITE = "https://downloadal.pages.dev";
+  if (!S.apps.length) {
+    $("apps").innerHTML = `<div class="empty"><b>${T("No apps yet", "لا توجد تطبيقات بعد")}</b>${T(
+      `Download an app's iPhone file (IPA) from <a href="${SITE}" target="_blank">${SITE.replace("https://", "")}</a>. Downloadal finds it in your Downloads folder and shows it here.`,
+      `نزّل ملف التطبيق للآيفون (IPA) من <a href="${SITE}" target="_blank">${SITE.replace("https://", "")}</a>، فيجده Downloadal في مجلد التنزيلات ويعرضه هنا.`)}</div>`;
+  } else $("apps").innerHTML = S.apps.map(a => {
     const r = mine.find(x => x.app === a.key);
     let status = "", cls = "";
     if (r && r.attention) { status = errText(r.attention); cls = "bad"; }
+    else if (r && r.left_s > 0 && r.left_s < 12 * 3600 && r.saved && S.settings.auto_renew !== false) {
+      status = T("Stops within 12 hours and could not be renewed: connect your iPhone (same Wi-Fi or cable) and unlock it.",
+                 "يتوقف خلال 12 ساعة ولم يُجدَّد: صِل الآيفون (بشبكة Wi-Fi نفسها أو بالكابل) وافتح قفله."); cls = "bad"; }
     else if (r) { status = r.left_s > 0 ? T("Installed — works for ", "مثبّت — يعمل لمدة ") + days(r.left_s) + (r.saved && S.settings.auto_renew !== false ? T(`, renews every ${S.settings.renew_every_days} days`, `، ويتجدد كل ${dayWord(S.settings.renew_every_days)}`) : "")
                     : T("Expired — install again", "انتهى — ثبّته من جديد"); cls = r.left_s > 0 ? "ok" : "warn"; }
-    return `<div class="app"><img src="/static/apps/${a.key}.png" alt=""><div class="t"><div class="n">${esc(AR ? a.name_ar : a.name)}</div>
-      <div class="a">${esc(AR ? a.about_ar : a.about)}</div>${status ? `<div class="st ${cls}">${esc(status)}</div>` : ""}</div>
-      <button class="go" data-app="${a.key}" ${(!devs.length || S.busy) ? "disabled" : ""}>${r ? T("Reinstall", "أعد التثبيت") : T("Install", "ثبّت")}</button></div>`;
+    else if (!S.installed.some(x => x.app === a.key)) { status = T("Ready to install", "جاهز للتثبيت"); }
+    const pic = a.icon ? `<img src="/icon/${encodeURIComponent(a.key)}?v=${Math.round(a.added_at)}" alt="">` : `<div class="ph">${esc((a.name || "?").slice(0, 1).toUpperCase())}</div>`;
+    const isNew = Date.now() / 1000 - (a.added_at || 0) < 120;
+    return `<div class="app${isNew ? " new" : ""}">${pic}<div class="t"><div class="n">${esc(a.name)}</div>
+      <div class="a" dir="ltr" style="text-align:start">${esc(a.version ? "v" + a.version : "")}${a.version ? " · " : ""}${esc(a.key)}</div>${status ? `<div class="st ${cls}">${esc(status)}</div>` : ""}</div>
+      <button class="go" data-app="${esc(a.key)}" ${(!devs.length || S.busy) ? "disabled" : ""}>${r ? T("Reinstall", "أعد التثبيت") : T("Install", "ثبّت")}</button>
+      <button class="x" data-rm="${esc(a.key)}" title="${T("Remove from Downloadal (stops renewing it)", "احذفه من Downloadal (يتوقف تجديده)")}" ${S.busy ? "disabled" : ""}>✕</button></div>`;
   }).join("");
+  document.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
+    // A second press within 4 seconds removes (a dialog would take the focus and hide the flyout).
+    if (armed === b.dataset.rm) { armed = ""; api("remove", { app: b.dataset.rm }); return; }
+    armed = b.dataset.rm; b.textContent = T("Remove?", "احذف؟"); b.style.color = "var(--red)";
+    setTimeout(() => { if (armed === b.dataset.rm) { armed = ""; render(); } }, 4000);
+  });
+  if (armed) { const b = document.querySelector(`[data-rm="${CSS.escape(armed)}"]`); if (b) { b.textContent = T("Remove?", "احذف؟"); b.style.color = "var(--red)"; } }
+  $("adderr").hidden = !addError; $("adderr").textContent = addError ? T("Not an iPhone app: ", "ليس تطبيق آيفون: ") + addError : "";
   document.querySelectorAll("[data-app]").forEach(b => b.onclick = () => install(b.dataset.app));
   sheet();
 }
@@ -153,7 +187,7 @@ function sheet() {
   $("sheet").hidden = false;
   const cur = phase || job;
   const app = S.apps.find(a => a.key === cur.app) || {};
-  const name = AR ? app.name_ar : app.name;
+  const name = app.name || cur.app;
   const ask = job && !phase ? job.ask : null;
   const askKey = ask ? JSON.stringify(ask) : "";
   if (askKey && askKey === lastAsk) return;          // keep what the user is typing
@@ -200,6 +234,8 @@ $("device").onchange = e => { selected = e.target.value; localStorage.setItem("u
 $("apple").oninput = () => { typing = true; };
 $("reload").onclick = () => api("devices", {});
 $("signout").onclick = () => api("sign-out", {});
+$("addfile").onclick = async () => { addError = ""; const r = await api("add-file", {}); addError = r.error || ""; render(); setTimeout(() => { addError = ""; render(); }, 8000); };
+$("opendl").onclick = () => api("open-downloads", {});
 $("autostart").onchange = e => api("settings", { autostart: e.target.checked });
 $("autorenew").onchange = e => api("settings", { auto_renew: e.target.checked });
 $("every").onchange = e => api("settings", { renew_every_days: Number(e.target.value) });

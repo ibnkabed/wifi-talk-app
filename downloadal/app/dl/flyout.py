@@ -82,6 +82,7 @@ class Flyout:
         self.visible = False
         self._hidden_at = 0.0
         self._quitting = False
+        self._in_dialog = False
         self._ready = threading.Event()
 
     # ---------- life cycle (main thread) ----------
@@ -131,7 +132,7 @@ class Flyout:
         return False
 
     def _on_deactivate(self, sender, args) -> None:
-        if self.visible and not self._quitting:
+        if self.visible and not self._quitting and not self._in_dialog:
             self.visible = False
             self._hidden_at = time.monotonic()
             try:
@@ -184,6 +185,21 @@ class Flyout:
             self.hide()
         elif time.monotonic() - self._hidden_at >= REOPEN_GUARD_S:
             self.show()
+
+    def pick_ipa(self) -> str | None:
+        """The window's file dialog, for adding an IPA by hand."""
+        if self.window is None:
+            return None
+        import webview
+        self._in_dialog = True             # the dialog takes the focus: the flyout must not hide meanwhile
+        try:
+            picked = self.window.create_file_dialog(webview.OPEN_DIALOG, file_types=("iPhone app (*.ipa)",))
+        except Exception:  # noqa: BLE001
+            log.exception("file dialog")
+            return None
+        finally:
+            self._in_dialog = False
+        return picked[0] if picked else None
 
     def quit(self) -> None:
         self._quitting = True

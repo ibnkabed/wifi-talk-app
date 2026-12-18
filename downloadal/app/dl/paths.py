@@ -1,7 +1,7 @@
 """Where Downloadal keeps its files.
 
 Program files (page, icons, the signing engine dlcore.exe) sit beside the code, or inside the bundle when frozen.
-User data (the list of installed apps, the downloaded apps, logs) lives in %LOCALAPPDATA%\\Downloadal.
+User data (the list of installed apps, the library of IPA files the user added, logs) lives in %LOCALAPPDATA%\\Downloadal.
 The Apple Account password is never written here: with "remember" it goes to Windows Credential Manager.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Downloadal"
-VERSION = "1.1.1"
+VERSION = "1.2.2"
 APP_ID = "IbnKabed.Downloadal"
 SERVICE = "Downloadal"          # the name dlcore keeps its sign-in data under, in Windows Credential Manager
 
