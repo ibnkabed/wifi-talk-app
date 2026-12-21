@@ -11,3 +11,4 @@ __pycache__/
 
 # store materials, local only
 android/store/
+/cloud-artifacts/
