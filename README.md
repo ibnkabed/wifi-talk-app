@@ -2,11 +2,21 @@
 
 **Your iPhone or Android phone becomes your Windows computer's keyboard, trackpad, microphone and speaker, over your Wi-Fi.**
 
-No AI model, no account, no cloud: the phone app (iPhone or Android) and a tiny Windows companion talk directly over your local network. The companion is an icon beside the clock that does exactly what the phone says (type this, press these keys, move the mouse) and nothing else.
-
 [![Watch the WiFi Talk demo](docs/demo.gif)](https://youtu.be/h5PTBmKwreI)
 
 **[Watch the full video on YouTube](https://youtu.be/h5PTBmKwreI)**.
+
+<p align="center">
+  <a href="https://github.com/ibnkabed/wifi-talk-app/releases/latest/download/WiFiTalk.exe"><img src="https://img.shields.io/badge/Windows-download%20WiFiTalk.exe-1E7BF5?style=for-the-badge" alt="Download the Windows companion"></a>
+  &nbsp;
+  <a href="#iphone-from-the-same-windows-pc"><img src="https://img.shields.io/badge/iPhone-how%20to%20install-111111?style=for-the-badge&logo=apple&logoColor=white" alt="Install on iPhone"></a>
+  &nbsp;
+  <a href="https://github.com/ibnkabed/wifi-talk-app/releases/latest/download/WiFiTalk.apk"><img src="https://img.shields.io/badge/Android-download%20WiFiTalk.apk-2e7d32?style=for-the-badge&logo=android&logoColor=white" alt="Download WiFiTalk.apk for Android"></a>
+</p>
+
+You need two parts: the small Windows companion, and the app on your phone.
+
+No AI model, no account, no cloud: the phone app (iPhone or Android) and a tiny Windows companion talk directly over your local network. The companion is an icon beside the clock that does exactly what the phone says (type this, press these keys, move the mouse) and nothing else.
 
 ## What it does
 
