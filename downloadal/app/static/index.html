@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{LANG}}" dir="{{DIR}}">
+<html lang="{{LANG}}" dir="{{DIR}}" data-os="{{OS}}">
 <head>
 <meta charset="utf-8">
 <meta name="dl" content="{{SECRET}}">
@@ -75,6 +75,7 @@ select,input[type=email],input[type=password],input[type=text] { width:100%; hei
 <script>
 const SECRET = document.querySelector('meta[name="dl"]').content;
 const AR = document.documentElement.lang === "ar";
+const MAC = document.documentElement.dataset.os === "mac";
 const T = (en, ar) => AR ? ar : en;
 const $ = id => document.getElementById(id);
 let armed = "", addError = "";
@@ -97,7 +98,8 @@ function texts() {
   $("l-remember").textContent = T("Remember the password to renew apps by itself", "احفظ كلمة المرور ليجدد التطبيقات وحده");
   $("l-autorenew").textContent = T("Renew the apps by itself every", "جدّد التطبيقات تلقائيًا كل");
   $("every").innerHTML = [1, 2, 3, 4, 5, 6].map(d => `<option value="${d}">${AR ? dayWord(d) : d === 1 ? "1 day" : `${d} days`}</option>`).join("");
-  $("l-autostart").textContent = T("Start with Windows (renewals need it)", "يعمل مع بدء Windows (يلزم للتجديد)");
+  $("l-autostart").textContent = MAC ? T("Open at login (renewals need it)", "يعمل عند الدخول إلى Mac (يلزم للتجديد)")
+                                    : T("Start with Windows (renewals need it)", "يعمل مع بدء Windows (يلزم للتجديد)");
   $("signout").textContent = T("Forget the saved password", "انسَ كلمة المرور المحفوظة");
   $("addfile").textContent = T("Add an IPA file…", "أضف ملف IPA…");
   $("opendl").textContent = T("Open Downloads", "افتح التنزيلات");
@@ -137,7 +139,8 @@ function render() {
   if (!devs.some(d => d.udid === selected) && devs.length) selected = devs[0].udid;
   $("device").innerHTML = devs.length ? devs.map(d => `<option value="${esc(d.udid)}" ${d.udid === selected ? "selected" : ""}>${esc(d.name || "iPhone")} — iOS ${esc(d.ios || "?")} (${d.connection === "wifi" ? "Wi-Fi" : T("cable", "كابل")})</option>`).join("")
     : `<option value="">${T("No iPhone found", "لا يوجد جوال")}</option>`;
-  $("devhint").textContent = devs.length ? "" : T("Connect the iPhone with a cable, unlock it and tap Trust. Apple Devices (or iTunes) must be installed.",
+  $("devhint").textContent = devs.length ? "" : MAC ? T("Connect the iPhone with a cable, unlock it and tap Trust.",
+    "صِل الجوال بالكابل، وافتح قفله، واضغط «وثوق».") : T("Connect the iPhone with a cable, unlock it and tap Trust. Apple Devices (or iTunes) must be installed.",
     "صِل الجوال بالكابل، وافتح قفله، واضغط «وثوق». ويلزم تثبيت Apple Devices (أو iTunes).");
   const mine = S.installed.filter(r => r.udid === selected);
   $("limit").hidden = mine.length < S.limit;
@@ -239,6 +242,13 @@ $("opendl").onclick = () => api("open-downloads", {});
 $("autostart").onchange = e => api("settings", { autostart: e.target.checked });
 $("autorenew").onchange = e => api("settings", { auto_renew: e.target.checked });
 $("every").onchange = e => api("settings", { renew_every_days: Number(e.target.value) });
+// Escape closes a finished message or a «Remove?» question first; with nothing to close it hides the window.
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || e.isComposing) return;
+  if (!$("sheet").hidden && $("close")) $("close").click();
+  else if (armed) { armed = ""; render(); }
+  else if (!MAC) fetch("/api/window/hide", { method: "POST", headers: { "x-dl": SECRET } }).catch(() => {});
+});
 texts();
 api("devices", {});
 setInterval(() => { if (!$("sheet").hidden || document.visibilityState === "visible") api("state"); }, 1000);

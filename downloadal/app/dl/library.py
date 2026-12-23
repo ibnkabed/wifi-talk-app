@@ -39,6 +39,8 @@ def downloads_folder() -> Path:
     forced = os.environ.get("DOWNLOADAL_WATCH")
     if forced:
         return Path(forced)
+    if os.name != "nt":
+        return Path.home() / "Downloads"
     try:
         class GUID(ctypes.Structure):
             _fields_ = [("d1", ctypes.c_uint32), ("d2", ctypes.c_uint16), ("d3", ctypes.c_uint16), ("d4", ctypes.c_ubyte * 8)]

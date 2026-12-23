@@ -8,15 +8,24 @@ from __future__ import annotations
 import ctypes
 import os
 import secrets
+import subprocess
+import sys
 
 from .paths import STATIC, VERSION
 
 
 def ui_language() -> str:
-    """Arabic when Windows speaks Arabic, English otherwise (DOWNLOADAL_LANG overrides, for checks)."""
+    """Arabic when Windows (or macOS) speaks Arabic, English otherwise (DOWNLOADAL_LANG overrides, for checks)."""
     forced = os.environ.get("DOWNLOADAL_LANG")
     if forced in ("ar", "en"):
         return forced
+    if sys.platform == "darwin":
+        try:
+            out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, timeout=5).stdout
+            first = out.decode("utf-8", "replace").replace("(", "").strip().split(",")[0].strip(' "\n')
+            return "ar" if first.startswith("ar") else "en"
+        except (OSError, subprocess.SubprocessError):
+            return "en"
     try:
         return "ar" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x01 else "en"
     except Exception:  # noqa: BLE001
@@ -96,7 +105,10 @@ def build_app(manager, window=None, secret: str | None = None, autostart=None):
     @app.post("/api/open-downloads")
     def open_downloads():
         try:
-            os.startfile(str(manager.library.watch))   # noqa: S606 - the user's own Downloads folder
+            if sys.platform == "darwin":
+                subprocess.Popen(["open", str(manager.library.watch)])   # noqa: S603, S607 - the Downloads folder
+            else:
+                os.startfile(str(manager.library.watch))   # noqa: S606 - the user's own Downloads folder
         except OSError:
             pass
         return view()
@@ -133,7 +145,7 @@ def build_app(manager, window=None, secret: str | None = None, autostart=None):
     @app.get("/", response_class=HTMLResponse)
     def index():
         page = (STATIC / "index.html").read_text(encoding="utf-8")
-        return page.replace("{{SECRET}}", secret).replace("{{LANG}}", lang).replace("{{DIR}}", "rtl" if lang == "ar" else "ltr")
+        return page.replace("{{OS}}", "mac" if sys.platform == "darwin" else "win").replace("{{SECRET}}", secret).replace("{{LANG}}", lang).replace("{{DIR}}", "rtl" if lang == "ar" else "ltr")
 
     @app.get("/icon/{key}")
     def icon(key: str):

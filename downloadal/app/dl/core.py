@@ -6,6 +6,7 @@ questions (the password, a two-factor code); the answers go to dlcore's stdin an
 from __future__ import annotations
 
 import json
+import os
 import logging
 import subprocess
 import threading
@@ -15,7 +16,7 @@ from pathlib import Path
 from .paths import core_exe
 
 log = logging.getLogger("dl.core")
-NO_WINDOW = 0x08000000
+NO_WINDOW = 0x08000000 if os.name == "nt" else 0     # creationflags exist on Windows only
 
 
 def run_simple(args: list[str], timeout: float = 60) -> dict:
