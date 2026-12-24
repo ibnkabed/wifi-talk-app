@@ -141,8 +141,10 @@ check("scrolling right", sum(e["dx"] for e in got) < 0, got)
 probe.kill()
 
 # the Mac's sound on the phone: a tone the Mac plays comes back as float32 stereo at 48 kHz
-player = subprocess.Popen(["bash", "-c", "for i in 1 2 3 4 5 6; do afplay /System/Library/Sounds/Submarine.aiff; done"])
+player = subprocess.Popen(["bash", "-c", "for i in {1..12}; do afplay /System/Library/Sounds/Submarine.aiff; done"])
 time.sleep(.5)
+control = subprocess.check_output([PROBE, "--record", "2", "BlackHole2ch_UID"], text=True)
+print("control, the tone on the output device itself:", control.replace("\n", " "), flush=True)
 r = run({"t": "speaker", "on": True})
 check("the sound starts", r["ok"], r)
 sound, end = b"", time.time() + 4

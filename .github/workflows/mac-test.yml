@@ -34,7 +34,9 @@ jobs:
           brew install blackhole-2ch switchaudio-osx
           sudo killall coreaudiod || true
           sleep 5
-          SwitchAudioSource -a
+          SwitchAudioSource -s 'BlackHole 2ch'
+          osascript -e 'set volume output volume 100 without output muted'
+          SwitchAudioSource -c
 
       - name: Open it as a user would, before any permission
         run: |

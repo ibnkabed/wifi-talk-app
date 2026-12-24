@@ -2,7 +2,6 @@
 // (probe --record <seconds> <device>) a recorder that prints how loud an input device was, or
 // (probe --pointer) where the pointer is.
 import AppKit
-import AVFoundation
 import CoreAudio
 
 setvbuf(stdout, nil, _IOLBF, 0)
@@ -37,16 +36,20 @@ if CommandLine.arguments.count == 4, CommandLine.arguments[1] == "--record" {
                                        mElement: kAudioObjectPropertyElementMain)
     var uid = CommandLine.arguments[3] as CFString, device = AudioObjectID(0), size = UInt32(4)
     AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &a, 8, &uid, &size, &device)
-    let engine = AVAudioEngine()
-    AudioUnitSetProperty(engine.inputNode.audioUnit!, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device, 4)
-    var peak: Float = 0
-    engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { b, _ in
-        for i in 0..<Int(b.frameLength) { peak = max(peak, abs(b.floatChannelData![0][i])) }
+    var peak: Float = 0, blocks = 0
+    var proc: AudioDeviceIOProcID?
+    let made = AudioDeviceCreateIOProcIDWithBlock(&proc, device, nil) { _, data, _, _, _ in
+        for b in UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: data)) {
+            guard let f = b.mData?.assumingMemoryBound(to: Float.self) else { continue }
+            for i in 0..<Int(b.mDataByteSize) / 4 { peak = max(peak, abs(f[i])) }
+        }
+        blocks += 1
     }
-    try engine.start()
-    out(["e": "recording"])
+    let started = AudioDeviceStart(device, proc)
+    out(["e": "recording", "device": Int(device), "made": Int(made), "started": Int(started)])
     Thread.sleep(forTimeInterval: Double(CommandLine.arguments[2])!)
-    out(["e": "peak", "peak": peak])
+    AudioDeviceStop(device, proc)
+    out(["e": "peak", "peak": peak, "blocks": blocks])
     exit(0)
 }
 
