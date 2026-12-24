@@ -50,6 +50,9 @@ jobs:
       - name: Give it the permissions
         run: |
           pkill -x WiFiTalk; sleep 1
+          # an open question that is closed counts as a no, so it is closed before the yes is written
+          killall UserNotificationCenter universalAccessAuthWarn || true
+          sleep 2
           app=io.github.ibnkabed.wifi-talk.mac
           grant() {   # <database> <service>
             sudo sqlite3 "$1" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('$2', '$app', 0, 2, 4, 1, 0, 'UNUSED', 0);"
@@ -59,7 +62,6 @@ jobs:
           grant "$mine" kTCCServiceAudioCapture
           grant "$mine" kTCCServiceSystemPolicyDownloadsFolder
           sudo killall tccd || true
-          killall UserNotificationCenter universalAccessAuthWarn || true
           sleep 2
 
       - name: Test what the phone's actions do
