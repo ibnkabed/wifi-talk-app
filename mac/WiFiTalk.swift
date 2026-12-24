@@ -719,7 +719,7 @@ enum Power {
 
     /// Restart and shut down the way the Apple menu does (Apple's QA1134): apps are asked to quit first.
     /// macOS asks the user once to let WiFi Talk control the login window.
-    private static func loginWindow(_ event: Int) throws {
+    private static func loginWindow(_ event: OSType) throws {
         let to = NSAppleEventDescriptor(bundleIdentifier: "com.apple.loginwindow")
         let e = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(event), targetDescriptor: to,
                                        returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))

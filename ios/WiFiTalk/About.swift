@@ -4,7 +4,7 @@ import SwiftUI
 struct AboutSection: View {
     var body: some View {
         Section("About") {
-            Text("WiFi Talk turns your iPhone into your Windows computer's keyboard, trackpad, microphone and speaker, over your Wi-Fi.")
+            Text("WiFi Talk turns your iPhone into your Windows or Mac computer's keyboard, trackpad, microphone and speaker, over your Wi-Fi.")
                 .font(.callout)
             Link("Source code on GitHub", destination: URL(string: "https://github.com/ibnkabed/wifi-talk-app")!)
             Text("Copyright (c) 2026 IbnKabed")

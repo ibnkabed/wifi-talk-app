@@ -1,4 +1,4 @@
-# Tests the iPhone app in the iOS simulator, control by control, against a stand-in for the Windows companion
+# Tests the iPhone app in the iOS simulator, control by control, against a stand-in for the companion
 # (tests/mock_companion.py) that records every action it receives. The app has no AI model, so nothing here
 # needs a key or a secret. The run is recorded on video. Run by hand; the video, the logs and the test results
 # come back as the artifact.
@@ -65,6 +65,7 @@ jobs:
           code=$?
           kill -INT "$rec"; wait "$rec"
           xcrun simctl spawn "$UDID" log show --last 60m --predicate 'process == "WiFiTalk"' --style compact > out/app-log.txt 2>/dev/null
+          xcrun xcresulttool export attachments --path out/results.xcresult --output-path out/shots
           echo "---- results"
           grep -E "Test Case .*(passed|failed)|error:|UITEST" out/test.log | sed 's/^.*Test Case/Test Case/' | head -120
           echo "---- actions the computer received"
@@ -78,6 +79,7 @@ jobs:
           name: simulator-test
           path: |
             out/simulator-test.mov
+            out/shots
             out/test.log
             out/mock.log
             out/app-log.txt

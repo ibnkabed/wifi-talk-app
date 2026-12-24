@@ -28,10 +28,13 @@ final class AppModel: ObservableObject {
     private var mouseQueue: [MouseEvent] = []
     private var isMouseInFlight = false
     private var lastMouseErrorAt: Date?
+    /// The paired computer is a Mac; remembered, so the right keys show before the connection is back.
+    @Published private(set) var isMac = false
 
     init() {
         address = defaults.string(forKey: "wifiTalkAddress") ?? ""
         token = defaults.string(forKey: "wifiTalkToken") ?? ""
+        isMac = defaults.bool(forKey: "wifiTalkIsMac")
     }
 
     var isPaired: Bool { !address.isEmpty && !token.isEmpty }
@@ -55,6 +58,7 @@ final class AppModel: ObservableObject {
             self.defaults.set(self.address, forKey: "wifiTalkAddress")
             self.defaults.set(response.token, forKey: "wifiTalkToken")
             self.pin = ""
+            self.noteComputer()
             self.message = "Connected to the computer"
         }
     }
@@ -74,7 +78,14 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private func noteComputer() {
+        guard isMac != Hub.companion.isMac else { return }
+        isMac = Hub.companion.isMac
+        defaults.set(isMac, forKey: "wifiTalkIsMac")
+    }
+
     private func markConnectionSucceeded() {
+        noteComputer()
         connectionFailureCount = 0
         isMainConnected = true
         refreshOverallConnection()
@@ -145,7 +156,7 @@ final class AppModel: ObservableObject {
         let removedCount = oldCharacters.count - prefix
         let inserted = newCharacters.count > prefix ? String(newCharacters[prefix...]) : ""
         let insertedCharacters = Array(inserted)
-        let comboMode = modifiers.contains("ctrl") || modifiers.contains("alt")
+        let comboMode = !Set(modifiers).isDisjoint(with: ["ctrl", "alt", "cmd"])
         let isCombo = comboMode
             && insertedCharacters.count == 1
             && insertedCharacters[0].asciiValue != nil

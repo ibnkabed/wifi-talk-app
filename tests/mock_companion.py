@@ -1,4 +1,4 @@
-"""A stand-in for the Windows companion, for testing the iPhone app in the simulator (macOS CI).
+"""A stand-in for the companion (Windows, or a Mac), for testing the iPhone app in the simulator (macOS CI).
 
 It speaks the same protocol on port 47831 (PIN 123456), carries nothing out, and records every action it
 receives. A small HTTP server on port 47832 lets the UI tests read that record:
@@ -7,6 +7,8 @@ receives. A small HTTP server on port 47832 lets the UI tests read that record:
   GET  /stats      {"mic_bytes": n, "speaker_bytes": n, "connected": n, "files": n}
   POST /reset      clears the log and the counters
   POST /mark/<n>   prints "MARK <time> <n>" (the demo video cuts its scenes at these marks)
+  POST /os/<name>  mac or windows: what the next welcome says the computer is
+  POST /drop       ends every connection, so the phone connects again
   GET  /audio/<f>  serves a test recording (WAV) from the folder given with --audio
 
 It answers "getclip" with "Text from the computer", lists one file (hello.txt) in the shared folder,
@@ -28,6 +30,8 @@ FILE_BODY = b"Hello from the computer.\n" * 40
 
 lock = threading.Lock()
 log = []
+system = {"os": "windows"}
+open_sockets = set()
 stats = {"mic_bytes": 0, "speaker_bytes": 0, "connected": 0, "files": 0}
 
 
@@ -111,6 +115,7 @@ class Session:
 
     def run(self):
         authed = False
+        open_sockets.add(self.sock)
         try:
             while True:
                 kind, length = struct.unpack(">BI", read_exact(self.sock, 5))
@@ -131,7 +136,7 @@ class Session:
                         with lock:
                             stats["connected"] += 1
                         record({"t": "hello", "with": "pin" if "pin" in hello else "token"})
-                        self.send_json({"welcome": {"token": TOKEN, "name": "TEST-PC", "mic": True, "version": 1}})
+                        self.send_json({"welcome": {"token": TOKEN, "name": "TEST-PC", "mic": True, "version": 1, **system}})
                     else:
                         self.send_json({"error": "wrong_pin"})
                         return
@@ -149,6 +154,7 @@ class Session:
             pass
         finally:
             self.speaker_on = False
+            open_sockets.discard(self.sock)
             self.sock.close()
 
 
@@ -194,6 +200,13 @@ def make_http(audio_dir):
                     log.clear()
                     for k in stats:
                         stats[k] = 0
+                self._send(200, b"{}")
+            elif self.path.startswith("/os/"):
+                system["os"] = self.path[4:]
+                self._send(200, b"{}")
+            elif self.path == "/drop":
+                for s in list(open_sockets):
+                    s.shutdown(socket.SHUT_RDWR)
                 self._send(200, b"{}")
             elif self.path.startswith("/mark/"):
                 print("MARK %.3f %s" % (time.time(), self.path[6:]), flush=True)

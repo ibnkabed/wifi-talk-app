@@ -5,7 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// WiFi Talk for Android: the phone as the Windows PC's keyboard, trackpad, microphone and speaker, with no AI model.
+// WiFi Talk for Android: the phone as the Windows PC's or Mac's keyboard, trackpad, microphone and speaker, with no AI model.
 // The release key is the author's and is never in this repository; without it Gradle builds the debug APK only.
 val sign = Properties().apply {
     val f = rootProject.file("../../../../signing/keystore.properties")
@@ -20,8 +20,8 @@ android {
         applicationId = "com.ibnkabed.wifitalk"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -198,6 +198,28 @@ class AppUiTest {
         tap("done")
     }
 
+    @Test fun test13_AMacShowsItsOwnKeys() {
+        connected()
+        assertTrue("Windows has no Cmd key", rule.onAllNodes(hasTestTag("key-cmd")).fetchSemanticsNodes().isEmpty())
+        http("POST", "/os/mac")
+        try {
+            http("POST", "/drop")   // the next action connects again, and the welcome now says it is a Mac
+            Thread.sleep(1500)
+            tap("connection")
+            rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("key-cmd")).fetchSemanticsNodes().isNotEmpty() }
+            reset()
+            tap("key-cmd")
+            shot("en-12-mac-keys")
+            rule.onNodeWithTag("textBox").performTextInput("c")
+            waitForAction("Cmd+C") { it.optString("k") == "cmd+c" }
+            tap("key-cmd"); tap("key-tab")
+            waitForAction("Cmd+Tab") { it.optString("k") == "cmd+tab" }
+        } finally {
+            http("POST", "/os/windows")
+            http("POST", "/drop")
+        }
+    }
+
     @Test fun test12_FilesFromTheComputer() {
         connected(); reset()
         tap("files")

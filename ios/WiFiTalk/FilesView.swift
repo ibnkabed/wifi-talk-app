@@ -270,7 +270,7 @@ struct FilesView: View {
                 Text("Nothing here yet")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                Text("Put any file in Downloads\\WiFi Talk on the computer, or send one from the iPhone with the buttons below.")
+                Text("Put any file in the WiFi Talk folder, inside Downloads, on the computer, or send one from the iPhone with the buttons below.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

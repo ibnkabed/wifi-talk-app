@@ -193,13 +193,13 @@ private struct KeyboardHomeView: View {
             Button("Cancel", role: .cancel) {}
             Button("Restart", role: .destructive) { Task { await model.power("restart") } }
         } message: {
-            Text("The Windows computer will restart now.")
+            Text("The computer will restart now.")
         }
         .alert("Shut down the computer?", isPresented: $showShutdownConfirmation) {
             Button("Cancel", role: .cancel) {}
             Button("Shut down", role: .destructive) { Task { await model.power("shutdown") } }
         } message: {
-            Text("The Windows computer will shut down now.")
+            Text("The computer will shut down now.")
         }
     }
 
@@ -428,12 +428,23 @@ private struct KeyboardHomeView: View {
         HStack(spacing: 5) {
             TextKey(title: "Tab ⇥", active: false, compact: compact) { fireKey("tab") }
                 .accessibilityIdentifier("key-tab")
-            TextKey(title: "Alt", active: modifiers.contains("alt"), compact: compact) { toggleModifier("alt") }
+            // a Mac's own keys: Control, Option and Command, in the order of its keyboard
+            if model.isMac {
+                TextKey(title: "Ctrl ⌃", active: modifiers.contains("ctrl"), compact: compact) { toggleModifier("ctrl") }
+                    .accessibilityIdentifier("key-ctrl")
+            }
+            TextKey(title: model.isMac ? "Opt ⌥" : "Alt", active: modifiers.contains("alt"), compact: compact) { toggleModifier("alt") }
                 .accessibilityIdentifier("key-alt")
+            if model.isMac {
+                TextKey(title: "Cmd ⌘", active: modifiers.contains("cmd"), compact: compact) { toggleModifier("cmd") }
+                    .accessibilityIdentifier("key-cmd")
+            }
             TextKey(title: "Shift ⇧", active: modifiers.contains("shift"), compact: compact) { toggleModifier("shift") }
                 .accessibilityIdentifier("key-shift")
-            TextKey(title: "Ctrl", active: modifiers.contains("ctrl"), compact: compact) { toggleModifier("ctrl") }
-                .accessibilityIdentifier("key-ctrl")
+            if !model.isMac {
+                TextKey(title: "Ctrl", active: modifiers.contains("ctrl"), compact: compact) { toggleModifier("ctrl") }
+                    .accessibilityIdentifier("key-ctrl")
+            }
             TextKey(title: "Esc", active: false, compact: compact) { fireKey("escape") }
                 .accessibilityIdentifier("key-esc")
         }
@@ -449,7 +460,7 @@ private struct KeyboardHomeView: View {
     }
 
     private func activeModifiers() -> [String] {
-        ["shift", "ctrl", "alt"].filter { modifiers.contains($0) }
+        ["shift", "ctrl", "alt", "cmd"].filter { modifiers.contains($0) }
     }
 
     private func toggleModifier(_ modifier: String) {
@@ -611,7 +622,7 @@ private struct SettingsView: View {
                 } header: {
                     Text("Audio")
                 } footer: {
-                    Text("The microphone key makes the iPhone the computer's microphone (it needs the free VB-CABLE driver there). The headphones key plays the computer's sound on the iPhone.")
+                    Text("The microphone key makes the iPhone the computer's microphone (it needs the free VB-CABLE driver there, or BlackHole on a Mac). The headphones key plays the computer's sound on the iPhone.")
                 }
                 AboutSection()
             }

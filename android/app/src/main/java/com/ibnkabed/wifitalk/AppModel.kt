@@ -42,6 +42,9 @@ class AppModel(private val context: Context) {
         private set
     var connected by mutableStateOf(false)
         private set
+    /** The paired computer is a Mac; remembered, so the right keys show before the connection is back. */
+    var isMac by mutableStateOf(prefs.getBoolean("isMac", false))
+        private set
     var message by mutableStateOf("")
     var micOn by mutableStateOf(false)
         private set
@@ -52,7 +55,15 @@ class AppModel(private val context: Context) {
     val isPaired get() = address.isNotBlank() && token.isNotBlank()
 
     init {
-        companion.onState = { s -> scope.launch { connected = s is Companion.State.Connected } }
+        companion.onState = { s ->
+            scope.launch {
+                connected = s is Companion.State.Connected
+                if (connected && isMac != companion.isMac) {
+                    isMac = companion.isMac
+                    prefs.edit().putBoolean("isMac", isMac).apply()
+                }
+            }
+        }
         companion.onSpeakerAudio = { speaker.push(it) }
     }
 
@@ -104,7 +115,7 @@ class AppModel(private val context: Context) {
     /**
      * Sends what changed in the text box: everything from the first changed character to the end is resent
      * (backspaces, then the new text), because the computer applies both at its own caret, at the end.
-     * With Ctrl or Alt held, one typed letter or digit goes as a key combination. Returns true for a combination.
+     * With Ctrl, Alt or Cmd held, one typed letter or digit goes as a key combination. Returns true for a combination.
      */
     fun liveEdit(old: String, new: String, modifiers: List<String>): Boolean {
         if (old == new) return false
@@ -112,7 +123,7 @@ class AppModel(private val context: Context) {
         while (prefix < old.length && prefix < new.length && old[prefix] == new[prefix]) prefix++
         val removed = old.codePointCount(prefix, old.length)
         val inserted = new.substring(prefix)
-        val combo = (modifiers.contains("ctrl") || modifiers.contains("alt")) && inserted.length == 1 &&
+        val combo = modifiers.any { it != "shift" } && inserted.length == 1 &&
             inserted[0].code < 128 && inserted[0].isLetterOrDigit()
         val actions = mutableListOf<JSONObject>()
         if (modifiers.isEmpty()) {
@@ -203,7 +214,7 @@ class AppModel(private val context: Context) {
             message = "Computer microphone stopped"
         } else {
             try { link().run(listOf(action("mic", "on" to true))) } catch (e: CompanionError) {
-                if (e.message == "no_virtual_cable") throw CompanionError("To use the phone as the computer's microphone, install the free VB-CABLE driver on the computer, then restart WiFi Talk there")
+                if (e.message == "no_virtual_cable") throw CompanionError("To use the phone as the computer's microphone, install the free VB-CABLE driver on the computer (or BlackHole on a Mac), then restart WiFi Talk there")
                 throw e
             }
             mic.start(); micOn = true
@@ -226,7 +237,7 @@ class AppModel(private val context: Context) {
 
     private fun stopAudio() { mic.stop(); speaker.stop(); micOn = false; speakerOn = false }
 
-    // files in the computer's shared folder (Downloads\WiFi Talk)
+    // files in the computer's shared folder (Downloads/WiFi Talk)
 
     suspend fun list(path: String): Listing {
         val l = link().run(listOf(action("ls", "s" to path))).getJSONObject("listing")

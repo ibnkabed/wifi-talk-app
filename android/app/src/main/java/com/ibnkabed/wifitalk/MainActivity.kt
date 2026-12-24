@@ -117,7 +117,7 @@ fun PairScreen(model: AppModel) {
             }
         }
         if (model.message.isNotEmpty()) Text(model.message, color = KeyText, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
-        Text("Run WiFi Talk on the Windows computer: its window shows the address and the PIN.", color = KeyText.copy(alpha = 0.6f),
+        Text("Run WiFi Talk on the computer, Windows or Mac: its window shows the address and the PIN.", color = KeyText.copy(alpha = 0.6f),
             fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp), textAlign = TextAlign.Center)
     }
 }
@@ -133,7 +133,7 @@ fun MainScreen(model: AppModel, open: (String) -> Unit) {
     // a hidden first character lets a backspace in an empty box reach the computer
     val sentinel = "​"
     var field by remember { mutableStateOf(TextFieldValue(sentinel, TextRange(1))) }
-    val active = { listOf("shift", "ctrl", "alt").filter { it in modifiers } }
+    val active = { listOf("shift", "ctrl", "alt", "cmd").filter { it in modifiers } }
     fun fire(key: String) { model.key(key, active()); modifiers = emptySet() }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) model.toggleMic() else model.message = "WiFi Talk needs the microphone permission for this"
@@ -218,7 +218,10 @@ fun MainScreen(model: AppModel, open: (String) -> Unit) {
         // modifier keys
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             TextKey("Tab ⇥", false, "key-tab", Modifier.weight(1f)) { fire("tab") }
-            for ((label, m) in listOf("Alt" to "alt", "Shift ⇧" to "shift", "Ctrl" to "ctrl")) {
+            // a Mac's own keys: Control, Option and Command, in the order of its keyboard
+            val keys = if (model.isMac) listOf("Ctrl ⌃" to "ctrl", "Opt ⌥" to "alt", "Cmd ⌘" to "cmd", "Shift ⇧" to "shift")
+                else listOf("Alt" to "alt", "Shift ⇧" to "shift", "Ctrl" to "ctrl")
+            for ((label, m) in keys) {
                 TextKey(label, m in modifiers, "key-$m", Modifier.weight(1f)) { modifiers = if (m in modifiers) modifiers - m else modifiers + m }
             }
             TextKey("Esc", false, "key-esc", Modifier.weight(1f)) { fire("escape") }
@@ -229,7 +232,7 @@ fun MainScreen(model: AppModel, open: (String) -> Unit) {
         val restart = what == "restart"
         AlertDialog(onDismissRequest = { confirm = null },
             title = { Text(if (restart) "Restart the computer?" else "Shut down the computer?") },
-            text = { Text(if (restart) "The Windows computer will restart now." else "The Windows computer will shut down now.") },
+            text = { Text(if (restart) "The computer will restart now." else "The computer will shut down now.") },
             confirmButton = { TextButton({ confirm = null; model.power(what) }) { Text(if (restart) "Restart" else "Shut down", color = Color(0xFFFF5A5A)) } },
             dismissButton = { TextButton({ confirm = null }) { Text("Cancel") } })
     }
@@ -300,11 +303,11 @@ fun SettingsScreen(model: AppModel, close: () -> Unit) {
         Section("Audio") {
             Row { Text("Computer microphone", color = KeyText, modifier = Modifier.weight(1f)); Text(if (model.micOn) "On" else "Off", color = Color.White) }
             Row { Text("Computer sound", color = KeyText, modifier = Modifier.weight(1f)); Text(if (model.speakerOn) "On" else "Off", color = Color.White) }
-            Text("The microphone key makes the phone the computer's microphone (it needs the free VB-CABLE driver there). The headphones key plays the computer's sound on the phone.",
+            Text("The microphone key makes the phone the computer's microphone (it needs the free VB-CABLE driver there, or BlackHole on a Mac). The headphones key plays the computer's sound on the phone.",
                 color = KeyText.copy(alpha = 0.7f), fontSize = 12.sp)
         }
         Section("About") {
-            Text("WiFi Talk turns your phone into your Windows computer's keyboard, trackpad, microphone and speaker, over your Wi-Fi.", color = Color.White)
+            Text("WiFi Talk turns your phone into your Windows or Mac computer's keyboard, trackpad, microphone and speaker, over your Wi-Fi.", color = Color.White)
             val ctx = LocalContext.current
             TextButton({ ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/ibnkabed/wifi-talk-app"))) }) {
                 Text("Source code on GitHub")
@@ -360,7 +363,7 @@ fun FilesScreen(model: AppModel, close: () -> Unit) {
             Text("Files", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
             Button({ pick.launch(arrayOf("*/*")) }, Modifier.testTag("send")) { Icon(Icons.Filled.Upload, null); Spacer(Modifier.width(4.dp)); Text("Send") }
         }
-        Text("Downloads\\WiFi Talk on the computer" + (if (path.isNotEmpty()) " › $path" else ""), color = KeyText, fontSize = 12.sp)
+        Text("Downloads/WiFi Talk on the computer" + (if (path.isNotEmpty()) " › $path" else ""), color = KeyText, fontSize = 12.sp)
         progress?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth()) }
         if (status.isNotEmpty()) Text(status, color = KeyText, fontSize = 12.sp)
         val l = listing

@@ -36,6 +36,15 @@ final class WiFiTalkUITests: XCTestCase {
         wait(for: [done], timeout: 10)
     }
 
+    /// From the next connection on, the mock says it is a Mac (or Windows again).
+    private func setMockSystem(_ name: String) {
+        var request = URLRequest(url: URL(string: Self.mock + "/os/" + name)!)
+        request.httpMethod = "POST"
+        let done = expectation(description: "os")
+        URLSession.shared.dataTask(with: request) { _, _, _ in done.fulfill() }.resume()
+        wait(for: [done], timeout: 10)
+    }
+
     private func actions() -> [[String: Any]] {
         (try? JSONSerialization.jsonObject(with: get("/log"))) as? [[String: Any]] ?? []
     }
@@ -234,6 +243,29 @@ final class WiFiTalkUITests: XCTestCase {
         file.tap()
         waitForAction("a file request") { $0["t"] as? String == "get" && $0["s"] as? String == "hello.txt" }
         Thread.sleep(forTimeInterval: 3)
+    }
+
+    func test13_AMacShowsItsOwnKeys() {
+        step("connected to a Mac")
+        XCTAssertFalse(app.buttons["key-cmd"].exists, "Windows has no Cmd key")
+        setMockSystem("mac")
+        defer { setMockSystem("windows") }
+        app.terminate()
+        app.launch()
+        button("key-cmd").tap()
+        app.textViews["textBox"].tap()
+        app.textViews["textBox"].typeText("c")
+        waitForAction("Cmd+C") { $0["k"] as? String == "cmd+c" }
+        button("key-cmd").tap()
+        button("key-tab").tap()
+        waitForAction("Cmd+Tab") { $0["k"] as? String == "cmd+tab" }
+        for id in ["key-tab", "key-ctrl", "key-alt", "key-cmd", "key-shift", "key-esc"] {
+            XCTAssertTrue(button(id).isHittable, "\(id) is not reachable")
+        }
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "mac-keys"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
     func test12_SettingsShowNoAI() {

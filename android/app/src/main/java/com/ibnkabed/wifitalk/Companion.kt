@@ -44,6 +44,9 @@ class Companion {
         private set
     @Volatile var virtualMicAvailable = false
         private set
+    /** The computer is a Mac (its companion says so in the welcome): the screen then shows the Mac's keys. */
+    @Volatile var isMac = false
+        private set
     var onState: (State) -> Unit = {}
     var onSpeakerAudio: (ByteArray) -> Unit = {}
     @Volatile var onFileChunk: ((ByteArray) -> Unit)? = null
@@ -88,6 +91,7 @@ class Companion {
             msg.optString("error").takeIf { it.isNotEmpty() }?.let { throw CompanionError(describe(it)) }
             val welcome = msg.optJSONObject("welcome") ?: throw CompanionError("Unexpected answer from the computer")
             virtualMicAvailable = welcome.optBoolean("mic")
+            isMac = welcome.optString("os") == "mac"
             set(State.Connected(welcome.optString("name", "PC")))
             welcome.getString("token")
         } catch (e: Exception) {

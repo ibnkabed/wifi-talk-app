@@ -99,7 +99,7 @@ struct TalkAPIClient: Sendable {
         try await companion().run([["t": "power", "s": action]])
     }
 
-    // MARK: the shared folder (Downloads\WiFiTalk on the computer)
+    // MARK: the shared folder (Downloads/WiFi Talk on the computer)
 
     @MainActor
     func listFiles(_ relative: String = "") async throws -> RemoteFileListing {
@@ -163,7 +163,7 @@ struct TalkAPIClient: Sendable {
                                   sampleRate: 48_000, voiceProcessing: true)
         } catch {
             if error.localizedDescription == "no_virtual_cable" {
-                throw WiFiTalkError.server("To use the iPhone as the computer's microphone, install the free VB-CABLE driver on the computer, then restart WiFi Talk there")
+                throw WiFiTalkError.server("To use the iPhone as the computer's microphone, install the free VB-CABLE driver on the computer (or BlackHole on a Mac), then restart WiFi Talk there")
             }
             throw error
         }
@@ -184,7 +184,7 @@ struct TalkAPIClient: Sendable {
     func startSpeaker() async throws -> SpeakerStartResult {
         Hub.speakerAudio.clear()
         try await companion().run([["t": "speaker", "on": true]])
-        return SpeakerStartResult(ok: true, session: "tcp", device: "Windows", sampleRate: 48_000, channels: 2)
+        return SpeakerStartResult(ok: true, session: "tcp", device: "Computer", sampleRate: 48_000, channels: 2)
     }
 
     /// The computer's sound arrives on its own as it plays (float32 stereo 48 kHz); this hands over what came,

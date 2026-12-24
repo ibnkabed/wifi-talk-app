@@ -27,6 +27,8 @@ final class Companion: ObservableObject {
 
     @Published private(set) var state: State = .idle
     @Published private(set) var virtualMicAvailable = false
+    /// The computer is a Mac (its companion says so in the welcome): the screen then shows the Mac's keys.
+    private(set) var isMac = false
     /// The computer said this phone's token is no longer paired (the user unpaired all phones there).
     private(set) var unpaired = false
 
@@ -98,6 +100,7 @@ final class Companion: ObservableObject {
                 throw CompanionError(String(localized: "Unexpected answer from the computer"))
             }
             virtualMicAvailable = welcome["mic"] as? Bool ?? false
+            isMac = welcome["os"] as? String == "mac"
             state = .connected(name: welcome["name"] as? String ?? "PC")
             return newToken
         } catch {
