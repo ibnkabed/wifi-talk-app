@@ -2,6 +2,8 @@ package com.ibnkabed.wifitalk
 
 import android.Manifest
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -70,7 +72,36 @@ class AppUiTest {
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    // Android's own "isn't responding" and "keeps stopping" windows
+
+    private fun shell(command: String) {
+        val fd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }   // read to the end: the command is done
+    }
+
+    /** The button that puts away an error window Android shows about some app, or null when none is in front. */
+    private fun systemErrorButton(): AccessibilityNodeInfo? {
+        val root = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow ?: return null
+        return listOf("android:id/aerr_wait", "android:id/aerr_close")
+            .firstNotNullOfOrNull { root.findAccessibilityNodeInfosByViewId(it).firstOrNull() }
+    }
+
+    /**
+     * On a busy machine the emulator's home screen may stop answering, and Android then puts its window over the app.
+     * The app loses the focus, and with it the right to read the clipboard, so the window is put away before each step.
+     */
+    private fun putAwaySystemErrors() {
+        val end = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < end) {
+            val button = systemErrorButton() ?: return
+            button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            Thread.sleep(500)
+        }
+        throw AssertionError("An Android error window stays over the app")
+    }
+
     private fun tap(tag: String) {
+        putAwaySystemErrors()
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag(tag).performClick()
         rule.waitForIdle()
@@ -78,12 +109,16 @@ class AppUiTest {
     }
 
     private fun tapText(text: String) {
+        putAwaySystemErrors()
         rule.waitUntil(10_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
         rule.onAllNodes(hasText(text))[0].performClick()
         rule.waitForIdle()
     }
 
-    private fun connected() = rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("up")).fetchSemanticsNodes().isNotEmpty() }
+    private fun connected() {
+        putAwaySystemErrors()
+        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("up")).fetchSemanticsNodes().isNotEmpty() }
+    }
 
     @Test fun test01_PairsWithTheComputer() {
         if (rule.onAllNodes(hasTestTag("connect")).fetchSemanticsNodes().isNotEmpty()) {
@@ -228,5 +263,24 @@ class AppUiTest {
         tapText("hello.txt")
         waitForAction("a file request") { it.optString("t") == "get" && it.optString("s") == "hello.txt" }
         Thread.sleep(2000)
+    }
+
+    @Test fun test14_AnAndroidErrorWindowDoesNotStopTheClipboard() {
+        connected(); reset()
+        shell("settings put secure anr_show_background 1")
+        shell("settings put global show_first_crash_dialog 1")
+        try {
+            shell("am crash com.android.launcher3")
+            rule.waitUntil(20_000) { systemErrorButton() != null }
+            shot("en-13-system-error")
+            tap("getFromPC")
+            waitForAction("a clipboard request") { it.optString("t") == "getclip" }
+            rule.waitUntil(10_000) { rule.onAllNodes(hasText("Copied the computer clipboard", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            tap("copyToPC")
+            waitForAction("the phone's clipboard") { it.optString("t") == "clip" && it.optString("s") == "Text from the computer" }
+        } finally {
+            shell("settings delete secure anr_show_background")
+            shell("settings delete global show_first_crash_dialog")
+        }
     }
 }
