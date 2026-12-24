@@ -48,6 +48,11 @@ if MODE == "denied":
     check("typing without permission is refused, saying where to allow it", not r["ok"] and "Accessibility" in r["error"], r)
     r = run({"t": "ping"})
     check("the rest still works", r["ok"], r)
+    asked = time.time()
+    r, p = run({"t": "speaker", "on": True}), run({"t": "ping"})
+    check("a permission question on the Mac does not hold the phone back", r["ok"] and p["ok"] and time.time() - asked < 5, (r, time.time() - asked))
+    r = run({"t": "speaker", "on": False})
+    check("the sound can be turned off while the question waits", r["ok"], r)
     sys.exit(failed)
 
 probe = subprocess.Popen([PROBE], stdout=subprocess.PIPE, text=True)
@@ -84,7 +89,7 @@ got = keys({"t": "text", "s": long})
 check("a long saved text loses nothing", isinstance(got, list) and "".join(e["chars"] for e in got) == long, len(got))
 got = keys({"t": "text", "s": "a\nb\tc"})
 check("a new line is Return and a tab is Tab", [e["code"] for e in got if e["code"]] == [36, 48], got)
-for combo, code, plain, mods in [("cmd+c", 8, "c", "cmd"), ("shift+cmd+4", 21, None, "shift+cmd"), ("alt+left", 123, None, "alt"),
+for combo, code, plain, mods in [("cmd+c", 8, "c", "cmd"), ("shift+cmd+k", 40, None, "shift+cmd"), ("alt+left", 123, None, "alt"),
                                  ("ctrl+a", 0, "a", "ctrl"), ("backspace", 51, None, ""), ("delete", 117, None, ""),
                                  ("escape", 53, None, ""), ("up", 126, None, ""), ("shift+tab", 48, None, "shift"), ("cmd++", 24, None, "cmd"), ("f5", 96, None, "")]:
     got = keys({"t": "keys", "k": combo})

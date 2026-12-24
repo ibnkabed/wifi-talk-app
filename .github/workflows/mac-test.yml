@@ -57,6 +57,7 @@ jobs:
           grant "$mine" kTCCServiceAudioCapture
           grant "$mine" kTCCServiceSystemPolicyDownloadsFolder
           sudo killall tccd || true
+          killall UserNotificationCenter universalAccessAuthWarn || true
           sleep 2
 
       - name: Test what the phone's actions do
@@ -66,6 +67,10 @@ jobs:
           screencapture -x screens/allowed.png
           python3 windows/test_companion.py
           python3 mac/test/test_input.py ./probe allowed
+
+      - name: See the screen as it ended
+        if: always()
+        run: screencapture -x screens/end.png
 
       - name: Keep the screens
         if: always()

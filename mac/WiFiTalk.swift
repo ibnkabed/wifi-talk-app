@@ -96,9 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do { try server.start() } catch {
             alert("WiFi Talk could not listen on port \(port)", error.localizedDescription).runModal()
         }
-        // macOS shows its own question once, and lists the app under Accessibility
-        let ask = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        if !AXIsProcessTrustedWithOptions(ask) || store.phoneCount == 0 { showInfo() }
+        if !AXIsProcessTrusted() || store.phoneCount == 0 { showInfo() }
     }
 
     func applicationShouldHandleReopen(_ app: NSApplication, hasVisibleWindows: Bool) -> Bool { showInfo(); return false }
@@ -176,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 final class InfoWindow: NSWindow {
     private let body = NSTextField(wrappingLabelWithString: "")
     private let permission = NSTextField(wrappingLabelWithString: "")
-    private let open = NSButton(title: "Open Accessibility Settings", target: nil, action: nil)
+    private let open = NSButton(title: "Allow Keyboard and Mouse…", target: nil, action: nil)
     private var timer: Timer?
 
     init() {
@@ -187,7 +185,7 @@ final class InfoWindow: NSWindow {
         body.isSelectable = true
         permission.font = .systemFont(ofSize: 13)
         open.target = self
-        open.action = #selector(openSettings)
+        open.action = #selector(askForPermission)
         let stack = NSStackView(views: [body, permission, open])
         stack.orientation = .vertical
         stack.alignment = .leading
@@ -223,7 +221,9 @@ final class InfoWindow: NSWindow {
         open.isHidden = ok
     }
 
-    @objc private func openSettings() {
+    /// macOS's own question puts the app in the Accessibility list; it shows once, so the page is opened as well.
+    @objc private func askForPermission() {
+        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 }
@@ -843,10 +843,22 @@ final class Speaker {
     private let gate = NSLock()
     private var waiting = 0
 
+    /// macOS holds the capture's start until its permission question is answered. The phone's keyboard must not wait
+    /// for that, so the start runs on a queue of its own and only a quick failure is reported.
+    private let starter = DispatchQueue(label: "speaker-start")
+
     init(_ session: Session) throws {
         self.session = session
-        do { try start() } catch { stop(); throw error }
+        let done = DispatchSemaphore(value: 0)
+        let failure = Box()
+        starter.async {
+            do { try self.start() } catch { failure.error = error; self.end() }
+            done.signal()
+        }
+        if done.wait(timeout: .now() + 2) == .success, let e = failure.error { throw e }
     }
+
+    private final class Box { var error: Error? }
 
     private func start() throws {
         // The phone's own microphone is played by this app into the virtual cable: it must not come back to the phone.
@@ -901,7 +913,9 @@ final class Speaker {
 
     private let sender = DispatchQueue(label: "speaker-send", qos: .userInteractive)
 
-    func stop() {
+    func stop() { starter.async { self.end() } }
+
+    private func end() {
         if let p = proc { AudioDeviceStop(device, p); AudioDeviceDestroyIOProcID(device, p); proc = nil }
         if device != kAudioObjectUnknown { AudioHardwareDestroyAggregateDevice(device); device = AudioObjectID(kAudioObjectUnknown) }
         if tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap); tap = AudioObjectID(kAudioObjectUnknown) }
