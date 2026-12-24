@@ -1,61 +1,23 @@
-"""Checks a running WiFiTalk.exe (WiFi Talk) over the local network protocol, with harmless actions only.
+"""Checks a running companion (WiFiTalk.exe, or WiFi Talk on a Mac) over the network, with harmless actions only.
 
-Run WiFiTalk.exe first, then:  python windows/test_companion.py [address]
-It pairs with the PIN from %APPDATA%\\WiFi Talk\\settings.txt, checks a wrong PIN is refused, sets and reads
+Run the companion first, then:  python windows/test_companion.py [address]
+It pairs with the PIN from its settings.txt, checks a wrong PIN is refused, sets and reads
 the clipboard, sends a ping and an unknown action, and listens to the computer sound for two seconds.
 """
 import json
 import os
 import socket
-import struct
 import sys
 import time
 
+import companion_link
+from companion_link import read_frame, read_json, send, send_json, settings_pin
+
 HOST = sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1"
-PORT = 47831
-
-
-def settings_pin():
-    path = os.path.join(os.environ["APPDATA"], "WiFi Talk", "settings.txt")
-    for line in open(path, encoding="utf-8"):
-        if line.startswith("pin="):
-            return line[4:].strip()
-    raise SystemExit("no PIN in " + path)
-
-
-def send(sock, kind, payload):
-    sock.sendall(struct.pack(">BI", kind, len(payload)) + payload)
-
-
-def send_json(sock, obj):
-    send(sock, 1, json.dumps(obj).encode("utf-8"))
-
-
-def read_exact(sock, n):
-    buf = b""
-    while len(buf) < n:
-        chunk = sock.recv(n - len(buf))
-        if not chunk:
-            raise EOFError("closed")
-        buf += chunk
-    return buf
-
-
-def read_frame(sock):
-    kind, length = struct.unpack(">BI", read_exact(sock, 5))
-    return kind, read_exact(sock, length)
-
-
-def read_json(sock):
-    while True:
-        kind, payload = read_frame(sock)
-        if kind == 1:
-            return json.loads(payload)
 
 
 def connect():
-    s = socket.create_connection((HOST, PORT), timeout=10)
-    return s
+    return companion_link.connect(HOST)
 
 
 # A CI machine may have no sound device or clipboard; there these two checks are reported, not failed.
@@ -134,7 +96,7 @@ send_json(s, {"id": 14, "do": [{"t": "get", "s": "../../Windows/win.ini"}]})
 r = read_json(s)
 check("path outside the shared folder refused", r.get("ok") is False)
 try:
-    os.remove(os.path.join(os.environ["USERPROFILE"], "Downloads", "WiFi Talk", saved.get("name", "")))
+    os.remove(os.path.join(os.path.expanduser("~"), "Downloads", "WiFi Talk", saved.get("name", "")))
 except OSError:
     pass
 

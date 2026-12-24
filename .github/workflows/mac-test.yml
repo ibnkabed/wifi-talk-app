@@ -1,0 +1,71 @@
+# Tests the Mac companion as a phone uses it: real keys, clicks, drags and scrolls arriving in a window (mac/test),
+# the Mac's sound going out and a phone's voice coming in through a virtual cable. The permissions a user gives in
+# System Settings are written into the test machine's own database.
+name: Mac companion test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["mac-test*"]
+
+permissions:
+  contents: read
+
+jobs:
+  mac-test:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build
+        run: |
+          bash mac/build.sh
+          swiftc -swift-version 5 mac/test/probe.swift -o probe
+          ditto "mac/dist/WiFi Talk.app" "/Applications/WiFi Talk.app"
+          mkdir -p screens
+
+      - name: Install a virtual cable
+        run: |
+          brew install blackhole-2ch switchaudio-osx
+          sudo killall coreaudiod || true
+          sleep 5
+          SwitchAudioSource -a
+
+      - name: Open it as a user would, before any permission
+        run: |
+          open "/Applications/WiFi Talk.app"
+          sleep 5
+          pgrep -x WiFiTalk
+          screencapture -x screens/first-run.png
+          python3 windows/test_companion.py
+          python3 mac/test/test_input.py ./probe denied
+
+      - name: Give it the permissions
+        run: |
+          pkill -x WiFiTalk; sleep 1
+          app=io.github.ibnkabed.wifi-talk.mac
+          grant() {   # <database> <service>
+            sudo sqlite3 "$1" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier, flags) VALUES ('$2', '$app', 0, 2, 4, 1, 0, 'UNUSED', 0);"
+          }
+          grant "/Library/Application Support/com.apple.TCC/TCC.db" kTCCServiceAccessibility
+          mine="$HOME/Library/Application Support/com.apple.TCC/TCC.db"
+          grant "$mine" kTCCServiceAudioCapture
+          grant "$mine" kTCCServiceSystemPolicyDownloadsFolder
+          sudo killall tccd || true
+          sleep 2
+
+      - name: Test what the phone's actions do
+        run: |
+          open "/Applications/WiFi Talk.app"
+          sleep 5
+          screencapture -x screens/allowed.png
+          python3 windows/test_companion.py
+          python3 mac/test/test_input.py ./probe allowed
+
+      - name: Keep the screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mac-screens
+          path: screens

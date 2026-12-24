@@ -1,0 +1,39 @@
+# The Mac companion (mac/): builds "WiFi Talk.app" for Apple silicon and Intel, runs it, checks the protocol against it
+# with harmless actions, and makes the DMG. Started by hand; what it really types and clicks is checked by mac-test.yml.
+name: Mac companion
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Build the app and the DMG
+        run: |
+          bash mac/build.sh dmg
+          lipo -archs "mac/dist/WiFi Talk.app/Contents/MacOS/WiFiTalk"
+          hdiutil verify mac/dist/WiFiTalk-Mac.dmg
+
+      - name: Install it, open it and check the protocol
+        run: |
+          ditto "mac/dist/WiFi Talk.app" "/Applications/WiFi Talk.app"
+          open "/Applications/WiFi Talk.app"
+          sleep 5
+          pgrep -x WiFiTalk
+          CI=1 python3 windows/test_companion.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WiFiTalk-Mac
+          path: |
+            mac/dist/WiFiTalk-Mac.dmg
+            mac/dist/WiFiTalk-Mac.dmg.sha256
+          if-no-files-found: error
+          retention-days: 14

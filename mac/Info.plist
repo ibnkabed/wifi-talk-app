@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>WiFi Talk</string>
+	<key>CFBundleExecutable</key>
+	<string>WiFiTalk</string>
+	<key>CFBundleIconFile</key>
+	<string>WiFiTalk</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.ibnkabed.wifi-talk.mac</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>WiFi Talk</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.1</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.4</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>WiFi Talk restarts or shuts down this Mac when you ask it to from your phone.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>WiFi Talk plays this Mac's sound on your phone while you turn the headphones key on.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>WiFi Talk shares one folder with your phone: WiFi Talk, inside Downloads.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright (c) 2026 IbnKabed</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>WiFi Talk talks to your phone over your Wi-Fi.</string>
+</dict>
+</plist>
