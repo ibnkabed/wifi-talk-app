@@ -13,7 +13,11 @@ permissions:
 
 jobs:
   mac-test:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
@@ -67,5 +71,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mac-screens
+          name: mac-screens-${{ matrix.machine }}
           path: screens
