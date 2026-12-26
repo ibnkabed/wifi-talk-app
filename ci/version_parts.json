@@ -1,0 +1,27 @@
+{
+  "iPhone": {
+    "version": [
+      ["ios/WiFiTalk/Info.plist", "CFBundleShortVersionString</key>\\s*<string>([^<]+)"]
+    ],
+    "paths": ["ios/WiFiTalk"]
+  },
+  "Android": {
+    "version": [
+      ["android/app/build.gradle.kts", "versionName = \"([^\"]+)\""]
+    ],
+    "paths": ["android/app/src", "android/app/build.gradle.kts"]
+  },
+  "Mac": {
+    "version": [
+      ["mac/Info.plist", "CFBundleShortVersionString</key>\\s*<string>([^<]+)"]
+    ],
+    "paths": ["mac"]
+  },
+  "Windows": {
+    "version": [
+      ["windows/WiFiTalk.cs", "AssemblyVersion\\(\"([^\"]+)\""],
+      ["windows/WiFiTalk.cs", "AssemblyFileVersion\\(\"([^\"]+)\""]
+    ],
+    "paths": ["windows"]
+  }
+}

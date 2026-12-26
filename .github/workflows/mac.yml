@@ -21,6 +21,9 @@ jobs:
           lipo -archs "mac/dist/WiFi Talk.app/Contents/MacOS/WiFiTalk"
           hdiutil verify mac/dist/WiFiTalk-Mac.dmg
 
+      - name: Check the version inside the app
+        run: python3 ci/version_guard.py verify "mac/dist/WiFi Talk.app/Contents/Info.plist" Mac
+
       - name: Install it, open it and check the protocol
         run: |
           ditto "mac/dist/WiFi Talk.app" "/Applications/WiFi Talk.app"

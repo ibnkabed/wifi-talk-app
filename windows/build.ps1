@@ -10,6 +10,11 @@ $manifest = "/win32manifest:$(Join-Path $here 'WiFiTalk.manifest')"
 $icon = "/win32icon:$(Join-Path $here 'wifitalk.ico')"
 $tray = "/resource:$(Join-Path $here 'wifitalk-tray.ico'),WiFiTalk.tray.ico"
 
+# A changed source never gets the version of the last Release (skipped where Python or the Git history is missing).
+if (Get-Command python -ErrorAction SilentlyContinue) {
+    python "$here\..\ci\version_guard.py" build Windows
+    if ($LASTEXITCODE -eq 1) { exit 1 }
+}
 & $csc /nologo /target:winexe /optimize+ /platform:anycpu $refs $manifest $icon $tray "/out:$exe" $src
 if ($LASTEXITCODE) { exit 1 }
 'built: ' + $exe

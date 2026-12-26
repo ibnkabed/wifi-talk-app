@@ -11,6 +11,7 @@ for arch in arm64 x86_64; do
 done
 lipo -create build/arm64 build/x86_64 -output "$app/Contents/MacOS/WiFiTalk"
 cp Info.plist "$app/Contents/Info.plist"
+python3 ../ci/version_guard.py number "$app/Contents/Info.plist"
 cp WiFiTalk.icns menu.png "$app/Contents/Resources/"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
