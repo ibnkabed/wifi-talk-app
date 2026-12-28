@@ -225,6 +225,8 @@ def test_a_renewal_error_is_classified():
     assert manager.classify("needs-sign-in") == "needs-sign-in"
     assert manager.classify("the iPhone is not connected") is None
     assert manager.classify("install failed") == "install failed"
+    assert manager.classify(refusal(-20970)) == manager.classify(refusal(-22406)) == "needs-sign-in"
+    assert manager.classify(NETWORK) == NETWORK                    # a network fault is tried again
 
 
 def test_an_app_about_to_stop_turns_the_tray_red():
@@ -238,6 +240,15 @@ def test_an_app_about_to_stop_turns_the_tray_red():
     assert not m.attention()
     m.installed[0].update(expires_at=now + 3600, saved=False)
     assert not m.attention()
+
+
+def refusal(code):
+    """The engine's text for a sign-in Apple refused."""
+    return (f"Apple Account sign-in failed: \n ● Failed to log in to Apple ID\n ● GrandSlam error during initial login request\n"
+            f" ● Auth error {code}: Your account information was entered incorrectly.\n")
+
+
+NETWORK = "Apple Account sign-in failed: Failed to fetch URL Bag"
 
 
 # ---------- renewal rounds, with an engine and an iPhone that are not real ----------
@@ -342,13 +353,72 @@ def test_an_install_uses_the_saved_password_then_asks(monkeypatch):
     _wait(m)
     m.install("a", "P", "x@y.z", True)
     _wait(m)
-    FakeJob.answers = {"a": ["Apple Account sign-in failed: wrong password", None]}
+    FakeJob.answers = {"a": [refusal(-22406), None]}
     m.install("a", "P", "x@y.z", True)
     _wait(m)
     assert [j[2] for j in FakeJob.log] == [False, True, True, False]
     m.install("a", "P", "x@y.z", False)                            # «remember» is off: the password is asked
     _wait(m)
     assert FakeJob.log[-1][2] is False
+
+
+def test_a_refused_renewal_is_sent_once_for_the_whole_account(monkeypatch):
+    m = _manager(monkeypatch)
+    m.installed = [_rec("a", 6), _rec("b", 5.8), _rec("c", 1)]
+    FakeJob.answers = {k: [refusal(-20970)] for k in "abc"}
+    m.renew_now()
+    _wait(m)
+    assert [j[0] for j in FakeJob.log] == ["a"] and m.told[0]["signin"] == ["A", "B"]
+    assert {(r["attention"], r["refusal"]) for r in m.installed} == {("needs-sign-in", -20970)}   # c too, though not due
+    assert m.status()[1] == "update" and m.due(pause=False) == [] and m.renew_now(force=True) == 0
+    assert len(FakeJob.log) == 1
+    for language in ("en", "ar"):
+        assert "Downloadal" in notify.text(m.told[0], language)[1] and "GrandSlam" not in str(notify.text(m.told[0], language))
+    assert m.told[-1]["refusal"] == -20970
+
+
+def test_an_update_tries_again_what_the_engine_was_refused(monkeypatch):
+    m = _manager(monkeypatch)
+    m.installed = [_rec("a", 6, attention="needs-sign-in", refusal=-20970, refused_by="0"),
+                   _rec("b", 6, attention="needs-sign-in", refusal=-22406, refused_by="0")]
+    assert m._updated() and [r["app"] for r in m.due()] == ["a"]
+
+
+def test_an_install_asks_for_the_password_only_when_it_can_help(monkeypatch):
+    m = _manager(monkeypatch)
+    for error, runs in ((refusal(-20970), [True]), (refusal(-20209), [True]), (NETWORK, [True]),
+                        ("needs-sign-in", [True, False]), ("no saved sign-in: sign in again", [True, False]),
+                        (refusal(-22406), [True, False])):
+        m.installed = [_rec("a", 1), _rec("b", 1)]
+        m.save_settings(saved_accounts=["x@y.z"], wrong_passwords=[])
+        FakeJob.log, FakeJob.answers = [], {"a": [error]}
+        assert m.install("a", "P", "x@y.z", True) is None
+        _wait(m)
+        assert [j[2] for j in FakeJob.log] == runs, error
+        assert [r["attention"] for r in m.installed] == [None if error == NETWORK else "needs-sign-in"] * 2
+    FakeJob.log = []
+    m.install("a", "P", "x@y.z", True)                             # the saved password is known to be wrong: not sent again
+    _wait(m)
+    assert [j[2] for j in FakeJob.log] == [False]
+    FakeJob.answers = {}
+    m.install("a", "P", "X@y.z", True)
+    _wait(m)
+    assert m.password_saved("x@y.z") and not any(r["attention"] for r in m.installed) and m.settings["wrong_passwords"] == []
+
+
+def test_a_mistyped_password_leaves_the_saved_one_alone(monkeypatch):
+    m = _manager(monkeypatch)
+    m.installed = [_rec("a", 1)]
+    m.save_settings(saved_accounts=["x@y.z"])
+    FakeJob.answers = {"a": [refusal(-22406)]}
+    m.install("a", "P", "x@y.z", False)
+    _wait(m)
+    assert m.password_saved("x@y.z") and not m.installed[0]["attention"]
+
+
+def test_the_page_hides_the_engines_words_about_a_sign_in():
+    page = (paths.STATIC / "index.html").read_text(encoding="utf-8")
+    assert "Auth error (-?" in page and "esc(ask.error)" not in page
 
 
 def test_an_iphone_out_of_reach_is_looked_for_and_waited_for(monkeypatch):

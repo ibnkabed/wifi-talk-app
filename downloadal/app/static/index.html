@@ -129,8 +129,14 @@ function stepText(step) {
 
 // What the user reads for an error: the sentence that says what to do, and the engine's own words under it when they add something.
 function errParts(e) {
-  e = String(e || ""); const has = t => e.toLowerCase().includes(t);
-  if (e === "needs-sign-in" || e === "no password" || has("no saved sign-in")) return [T("Apple asks you to sign in again: press Install.", "تطلب Apple تسجيل الدخول من جديد: اضغط «ثبّت».")];
+  e = String(e || ""); const has = t => e.toLowerCase().includes(t), code = (e.match(/Auth error (-?\d+)/) || [])[1];
+  if (code === "-20970") return [T("Apple refused the way Downloadal signs in. Your password is not the problem: get the latest Downloadal from downloadal.pages.dev.",
+    "رفضت Apple طريقة الدخول التي يستعملها Downloadal، وكلمة مرورك ليست السبب: نزّل أحدث نسخة من downloadal.pages.dev.")];
+  if (code === "-22406") return [T("The Apple Account email or password is wrong. Check both, then press Install.", "بريد حساب Apple أو كلمة مروره غير صحيحة. تحقق منهما ثم اضغط «ثبّت».")];
+  if (code) return [T(`Apple refused the sign-in (code ${code}). Check that your account works at account.apple.com before you try again.`,
+    `رفضت Apple تسجيل الدخول (الرمز ${code}). تأكد أن حسابك يعمل في account.apple.com قبل أن تعيد المحاولة.`)];
+  if (e === "no password") return [T("No password was typed, so the sign-in did not finish.", "لم تُكتب كلمة المرور، فلم يكتمل تسجيل الدخول.")];
+  if (e === "needs-sign-in" || has("no saved sign-in")) return [T("Apple asks you to sign in again: press Install.", "تطلب Apple تسجيل الدخول من جديد: اضغط «ثبّت».")];
   if (e === "busy") return [T("Downloadal is installing or renewing now: wait until it ends.", "Downloadal يثبّت أو يجدد الآن: انتظر حتى ينتهي.")];
   if (e === "aborted") return [T("Cancelled.", "أُلغي.")];
   if (e === "apple-id") return [T("Type your Apple Account email.", "اكتب بريد حساب Apple.")];
@@ -141,7 +147,7 @@ function errParts(e) {
   if (has("not connected")) return [T("Your iPhone was not found: connect it with the cable or to the same Wi-Fi, and unlock it.", "الجوال غير ظاهر: صِله بالكابل أو بشبكة Wi-Fi نفسها وافتح قفله.")];
   if (has("usbmuxd")) return [MAC ? T("The Mac's iPhone service does not answer. Connect the iPhone with the cable and try again.", "خدمة الآيفون في Mac لا تستجيب. صِل الجوال بالكابل وأعد المحاولة.")
     : T("Apple Devices (or iTunes) does not answer: install it from the Microsoft Store, or open it once.", "Apple Devices (أو iTunes) لا يستجيب: ثبّته من Microsoft Store، أو افتحه مرة."), e];
-  if (has("sign-in failed")) return [T("Apple did not accept the sign-in. Check the email and the password, and your internet connection.", "لم تقبل Apple تسجيل الدخول. تحقق من البريد وكلمة المرور ومن اتصالك بالإنترنت."), e];
+  if (has("sign-in failed")) return [T("The sign-in to Apple did not finish. Check your internet connection and try again later.", "لم يكتمل تسجيل الدخول إلى Apple. تحقق من اتصالك بالإنترنت وأعد المحاولة لاحقًا.")];
   if (has("signing failed") || has("developer session") || has("developer team") || has("could not register"))
     return [T("Apple did not let the app be signed. Try again in a while.", "لم تسمح Apple بتوقيع التطبيق. أعد المحاولة بعد مدة."), e];
   if (has("install failed")) return [T("The iPhone refused the app. Unlock it, check Developer Mode and the three-app limit, then try again.", "رفض الجوال التطبيق. افتح قفله، وتحقق من وضع المطوّر ومن حد التطبيقات الثلاثة، ثم أعد المحاولة."), e];
@@ -199,7 +205,7 @@ function render() {
     let status = "", cls = "";
     const job = S.job, live = S.busy && job && job.renewal && job.app === a.key && !job.done && !job.error;
     if (live) { status = T("Renewing: ", "جارٍ التجديد: ") + stepText(job.step); cls = "ok"; }
-    else if (r && r.attention) { status = errText(r.attention); cls = "bad"; }
+    else if (r && r.attention) { status = errText(r.refusal ? "Auth error " + r.refusal : r.attention); cls = "bad"; }
     else if (r && r.left_s > 0 && r.left_s < 12 * 3600 && r.saved && S.settings.auto_renew !== false) {
       status = T("Stops within 12 hours and could not be renewed: connect your iPhone (same Wi-Fi or cable) and unlock it.",
                  "يتوقف خلال 12 ساعة ولم يُجدَّد: صِل الآيفون (بشبكة Wi-Fi نفسها أو بالكابل) وافتح قفله."); cls = "bad"; }
@@ -277,7 +283,7 @@ function sheet() {
   } else if (ask && ask.kind === "2fa") {
     const to = ask.sms ? (ask.numbers || []).find(n => n.id === ask.selected)?.number : T("your Apple devices", "أجهزة Apple الخاصة بك");
     html += `<label>${T("Verification code sent to ", "رمز التحقق المرسل إلى ")}${esc(to || "")}</label><input type="text" id="code" inputmode="numeric" maxlength="6" dir="ltr">
-      ${ask.error ? `<div class="err">${esc(ask.error)}</div>` : ""}
+      ${ask.error ? `<div class="err">${T("The verification did not succeed. Type the newest code, or have it sent another way.", "لم ينجح التحقق. اكتب أحدث رمز وصلك، أو اطلب إرساله بطريقة أخرى.")}</div>` : ""}
       <div class="btns"><button class="go" id="send2">${T("Verify", "تحقق")}</button>
       <button class="ghost" id="todev">${T("Send to my devices", "أرسله إلى أجهزتي")}</button>
       ${(ask.numbers || []).map(n => `<button class="ghost" data-sms="${n.id}">SMS ${esc(n.number)}</button>`).join("")}

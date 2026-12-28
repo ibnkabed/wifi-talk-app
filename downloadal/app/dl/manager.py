@@ -10,7 +10,8 @@ app that is due: one that fails never keeps the others from being renewed. The s
 
 Installing and renewing use the password kept in Windows Credential Manager or the macOS Keychain ("remember"). If
 Apple wants a new sign-in, an install asks for the password in the window, while a renewal never does: it marks the
-apps of that account and waits for the user, because each try would send a code to the user's devices.
+apps of that account and waits for the user, because each try would send a code to the user's devices. A sign-in that
+Apple refuses is never sent again by itself: repeating it could lock the account.
 
 `autostart` keeps Downloadal running and starts it with the computer. Without it a daily task of the system opens
 Downloadal hidden (`--renew-due`), which renews what would be due before the next day's run and closes again.
@@ -19,13 +20,14 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
 import time
 from datetime import datetime, timedelta
 
 from . import core, reconnect
 from .library import Library, version_key
-from .paths import DATA, SERVICE
+from .paths import DATA, SERVICE, VERSION
 
 log = logging.getLogger("dl.manager")
 
@@ -43,17 +45,33 @@ SHORT_LOOKS, SHORT_GAP_S = 3, 4  # and without a restart
 SUCCESS_S = 5            # the tray icon stays green this long after a renewal
 SETTINGS = DATA / "settings.json"
 INSTALLED = DATA / "installed.json"
-SETTING_KEYS = ("apple_id", "remember", "autostart", "auto_renew", "renew_every_days", "paid_account", "saved_accounts")
+SETTING_KEYS = ("apple_id", "remember", "autostart", "auto_renew", "renew_every_days", "paid_account", "saved_accounts",
+                "wrong_passwords")
 APPLE_LIMIT = 3          # apps a free Apple Account may keep on one iPhone at a time
 WARN_LEFT_S = 12 * 3600  # an app that is about to stop (or stopped) without being renewed turns the tray red
 NOT_CONNECTED = "the iPhone is not connected"
 
 
+WRONG_PASSWORD = -22406   # Apple checked the password and refused it
+OLD_ENGINE = -20970       # Apple refused the first request, which carries no password: the engine must follow a change
+
+
+def auth_code(error) -> int | None:
+    """Apple's own refusal of a sign-in (the engine's «Auth error <code>»), or None: a network fault has no code."""
+    found = re.search(r"Auth error (-?\d+)", str(error or ""))
+    return int(found.group(1)) if found else None
+
+
+def asks_password(error) -> bool:
+    """Whether typing the password can help: Apple wants a new sign-in, none is saved, or the saved one is wrong."""
+    return classify(error) == "needs-sign-in" and auth_code(error) in (None, WRONG_PASSWORD)
+
+
 def classify(error) -> str | None:
-    """A failed renewal's error as what the user sees: a new sign-in, or None for a passing failure (the iPhone out
+    """A failed renewal's error as what the user sees: a new sign-in (any refusal by Apple too), or None for a passing failure (the iPhone out
     of reach) that is simply tried again, or the error itself."""
     text = str(error or "")
-    if text in ("needs-sign-in", "no password") or text.startswith("no saved sign-in"):
+    if text in ("needs-sign-in", "no password") or text.startswith("no saved sign-in") or auth_code(text) is not None:
         return "needs-sign-in"
     if "not connected" in text:
         return None
@@ -87,7 +105,7 @@ class Manager:
         self.settings.setdefault("saved_accounts", sorted({r["apple_id"] for r in self.installed
                                                            if r.get("saved") and r.get("apple_id")}))
         self.library = library or Library()
-        if self.library.migrate(self.installed) | self._fill_versions():
+        if self.library.migrate(self.installed) | self._fill_versions() | self._updated():
             _write(INSTALLED, self.installed)
         self.on_added = []                    # called with the apps just picked up from Downloads
         self.job: core.Job | None = None
@@ -122,6 +140,13 @@ class Manager:
                 changed = True
         return changed
 
+    def _updated(self) -> bool:
+        """A sign-in Apple refused because of the engine is tried again once Downloadal was updated."""
+        stuck = [r for r in self.installed if r.get("refusal") == OLD_ENGINE and r.get("refused_by") != VERSION]
+        for r in stuck:
+            r.update(attention=None, refusal=None)
+        return bool(stuck)
+
     # ---------- state for the page ----------
     def _stopping(self, r: dict, now: float) -> bool:
         return bool(r.get("saved") and self.settings.get("auto_renew", True)
@@ -140,7 +165,10 @@ class Manager:
             if self.busy():
                 key = self.job.app_key if self.job and self.job.running else (self.phase or {}).get("app")
                 return "blue", "working", [self.name(key)] if key else []
-            for reason, test in (("sign-in", lambda r: r.get("attention") == "needs-sign-in"),
+            signin = lambda r: r.get("attention") == "needs-sign-in"  # noqa: E731
+            for reason, test in (("update", lambda r: signin(r) and r.get("refusal") == OLD_ENGINE),
+                                 ("refused", lambda r: signin(r) and r.get("refusal") not in (None, WRONG_PASSWORD)),
+                                 ("sign-in", signin),
                                  ("failed", lambda r: r.get("attention")),
                                  ("stopping", lambda r: self._stopping(r, now))):
                 names = [self.name(r["app"]) for r in self.installed if test(r)]
@@ -203,7 +231,10 @@ class Manager:
         return days if isinstance(days, int) and days in RENEW_DAYS_RANGE else RENEW_EVERY_DAYS
 
     def password_saved(self, apple_id: str) -> bool:
-        return any(same_account(apple_id, a) for a in self.settings.get("saved_accounts") or [])
+        """A password is kept for this account, and Apple did not refuse it as wrong."""
+        kept, wrong = (any(same_account(apple_id, a) for a in self.settings.get(key) or [])
+                       for key in ("saved_accounts", "wrong_passwords"))
+        return kept and not wrong
 
     def sign_out(self) -> None:
         for apple_id in {*(self.settings.get("saved_accounts") or []), self.settings.get("apple_id")} - {None, ""}:
@@ -212,7 +243,7 @@ class Manager:
             for r in self.installed:
                 r["saved"] = False
             _write(INSTALLED, self.installed)
-            self.save_settings(apple_id="", saved_accounts=[], paid_account=False)
+            self.save_settings(apple_id="", saved_accounts=[], wrong_passwords=[], paid_account=False)
 
     def forget_app(self, app_key: str, udid: str) -> str | None:
         """The app is no longer counted on that iPhone nor renewed; its file stays, ready to be installed again."""
@@ -375,10 +406,29 @@ class Manager:
             if saved:
                 for r in self.installed:          # the sign-in works again for every app of this account
                     if same_account(r.get("apple_id"), apple_id) and r.get("attention") == "needs-sign-in":
-                        r["attention"] = None
+                        r.update(attention=None, refusal=None)
+                if any(same_account(a, apple_id) for a in self.settings.get("wrong_passwords") or []):
+                    self.save_settings(wrong_passwords=[a for a in self.settings["wrong_passwords"]
+                                                        if not same_account(a, apple_id)])
                 if not self.password_saved(apple_id):
                     self.save_settings(saved_accounts=[*(self.settings.get("saved_accounts") or []), apple_id])
             _write(INSTALLED, self.installed)
+
+    def _refused(self, apple_id: str, error: str, saved: bool) -> None:
+        """Apple did not take the sign-in: nothing of this account is renewed by itself until the user signs in again.
+        A password mistyped in the window says nothing about the saved one."""
+        code = auth_code(error)
+        if classify(error) != "needs-sign-in" or not saved and code in (None, WRONG_PASSWORD):
+            return
+        with self._lock:
+            kept = self.password_saved(apple_id)
+            for r in self.installed:
+                if same_account(r.get("apple_id"), apple_id) and (kept or r.get("saved")):
+                    r.update(attention="needs-sign-in", refusal=code, refused_by=VERSION, last_try=time.time())
+                    self.waiting.discard((r["app"], r["udid"]))
+            _write(INSTALLED, self.installed)
+            if saved and code == WRONG_PASSWORD:
+                self.save_settings(wrong_passwords=[*(self.settings.get("wrong_passwords") or []), apple_id])
 
     # ---------- install ----------
     def full(self, app_key: str, udid: str) -> bool:
@@ -408,10 +458,11 @@ class Manager:
             return
         saved = remember and self.password_saved(apple_id)
         error = self._run(app_key, udid, apple_id, remember, saved, renewal=False)
-        if saved and error and not self._cancel.is_set() and (
-                classify(error) == "needs-sign-in" or "sign-in failed" in error):
-            # Apple wants a code, or the password changed: the window asks for it.
+        self._refused(apple_id, error, saved)
+        if saved and asks_password(error) and not self._cancel.is_set():
+            # Apple wants a code, or the password changed: the window asks for it, once.
             error = self._run(app_key, udid, apple_id, remember, False, renewal=False)
+            self._refused(apple_id, error, False)
         if error is None:
             # Wi-Fi sync lets later renewals reach the iPhone without the cable.
             threading.Thread(target=core.run_simple, args=(["wifi", "--udid", udid],), daemon=True).start()
@@ -471,8 +522,9 @@ class Manager:
                 records = self.due()
             if not records:
                 if force:
-                    self._report([], [], [], [self.name(r["app"]) for r in self.installed
-                                              if r.get("attention") == "needs-sign-in"], True)
+                    stuck = [r for r in self.installed if r.get("attention") == "needs-sign-in"]
+                    self._report([], [], [], [self.name(r["app"]) for r in stuck], True,
+                                 next((r["refusal"] for r in stuck if r.get("refusal")), None))
                 return 0
             if self.busy():
                 return len(records)
@@ -480,7 +532,7 @@ class Manager:
             return len(records)
 
     def _renew(self, keys: list[tuple[str, str]], asked: bool) -> None:
-        done, failed, waiting, signin = [], [], [], []
+        done, failed, waiting, signin, refusal = [], [], [], [], None
         self.renewing, self._asked = True, asked
         try:
             reachable: set[str] = set()
@@ -493,8 +545,7 @@ class Manager:
                 if r is None or self._cancel.is_set():
                     continue
                 if any(same_account(r["apple_id"], b) for b in blocked):
-                    self._mark(app_key, udid, "needs-sign-in")
-                    signin.append(app_key)
+                    signin.append(app_key)              # already marked with its account
                     continue
                 error = NOT_CONNECTED if udid not in reachable else \
                     self._run(app_key, udid, r["apple_id"], True, True, renewal=True)
@@ -512,7 +563,10 @@ class Manager:
                 if what == "needs-sign-in":
                     blocked.append(r["apple_id"])
                     signin.append(app_key)
-                elif r.get("attention") != what or asked:
+                    refusal = refusal or auth_code(error)
+                    self._refused(r["apple_id"], error, True)
+                    continue
+                if r.get("attention") != what or asked:
                     failed.append(app_key)              # the same failure an hour later is not told again
                 self._mark(app_key, udid, what)
         finally:
@@ -521,14 +575,15 @@ class Manager:
         if done and not (failed or waiting or signin):
             self.success_until = time.time() + SUCCESS_S
         if not self._stop.is_set():
-            self._report(*([self.name(k) for k in names] for names in (done, failed, waiting, signin)), asked)
+            self._report(*([self.name(k) for k in names] for names in (done, failed, waiting, signin)), asked, refusal)
 
-    def _report(self, done, failed, waiting, signin, asked: bool) -> None:
+    def _report(self, done, failed, waiting, signin, asked: bool, refusal: int | None = None) -> None:
         """One notification per round. An iPhone out of reach is told only when the user asked for the round."""
         if not self.tell or not (done or failed or signin or asked):
             return
         try:
             self.tell({"done": done, "failed": failed, "waiting": waiting, "signin": signin, "asked": asked,
+                       "refusal": refusal,
                        "next": self.next_renewal()})
         except Exception:  # noqa: BLE001
             log.exception("notification")

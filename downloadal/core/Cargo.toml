@@ -1,6 +1,6 @@
 [package]
 name = "dlcore"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 description = "Signs and installs iOS apps with a free Apple Account; the engine of Downloadal."
@@ -13,7 +13,7 @@ path = "src/main.rs"
 [dependencies]
 # isideload (MIT, https://github.com/nab138/isideload): Apple Account sign-in, signing and install.
 # Pinned to a reviewed commit; raise it when Apple changes its sign-in and isideload follows.
-isideload = { git = "https://github.com/nab138/isideload", rev = "9816691cd2487bcaa972b05adeacc7e80b5bf247" }
+isideload = { git = "https://github.com/nab138/isideload", rev = "29395333e5142c28032e1edeeaafa3913bf68350" }
 idevice = { version = "0.1.68", default-features = false, features = ["usbmuxd", "ring"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync"] }

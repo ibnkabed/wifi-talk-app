@@ -229,7 +229,7 @@ async fn cmd_install(args: &[String], input: Input) {
     emit(json!({"event": "status", "step": "signing"}));
     let progress = async |p: f32| emit(json!({"event": "progress", "value": p}));
     let (signed, _) = sideloader
-        .sign_app(ipa, Some(team.clone()), false, Some(progress), None, Some(&udid))
+        .sign_app(ipa, Some(team.clone()), Some(progress), None, Some(&udid))
         .await
         .unwrap_or_else(|e| fail(format!("signing failed: {e}")));
     let bundle_id = bundle_id_of(&signed);

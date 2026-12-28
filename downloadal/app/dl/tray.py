@@ -35,6 +35,8 @@ TIPS = {
     "renewed": ("your apps were renewed", "تم تجديد التطبيقات"),
     "waiting": ("waiting for your iPhone to renew", "ينتظر الآيفون ليجدد"),
     "sign-in": ("Apple asks you to sign in again", "تطلب Apple تسجيل الدخول من جديد"),
+    "update": ("Apple refused the sign-in, an update is needed", "رفضت Apple الدخول، ويلزم تحديث البرنامج"),
+    "refused": ("Apple refused the sign-in", "رفضت Apple تسجيل الدخول"),
     "failed": ("could not renew", "تعذّر تجديد"),
     "stopping": ("stops soon, connect your iPhone", "يتوقف قريبًا، صِل الآيفون"),
 }

@@ -14,6 +14,7 @@ import uuid
 from xml.sax.saxutils import escape
 
 from .lang import names, ui_language, when
+from .manager import OLD_ENGINE, WRONG_PASSWORD
 from .paths import APP_ID, APP_NAME, ASSETS, DATA
 
 log = logging.getLogger("dl.notify")
@@ -24,10 +25,14 @@ def text(report: dict, lang: str) -> tuple[str, str]:
     ar = lang == "ar"
     say = lambda en, arabic: arabic if ar else en  # noqa: E731
     done, failed, waiting, signin = (report[k] for k in ("done", "failed", "waiting", "signin"))
+    code = report.get("refusal")
+    refused = code not in (None, WRONG_PASSWORD)      # typing the password again would not help
     if done and not (failed or waiting or signin):
         title = say("Your iPhone apps were renewed", "تم تجديد تطبيقات الآيفون")
     elif done:
         title = say("Some iPhone apps were renewed", "تجدد بعض تطبيقات الآيفون")
+    elif signin and refused:
+        title = say("Apple refused the sign-in", "رفضت Apple تسجيل الدخول")
     elif signin:
         title = say("Apple asks you to sign in again", "تطلب Apple تسجيل الدخول من جديد")
     elif waiting:
@@ -39,7 +44,13 @@ def text(report: dict, lang: str) -> tuple[str, str]:
     lines = []
     if done:
         lines.append(say("Renewed: ", "تجدد: ") + names(done, lang))
-    if signin:
+    if signin and code == OLD_ENGINE:
+        lines.append(say("Your password is not the problem: Downloadal needs an update. Not renewed: ",
+                         "كلمة مرورك ليست السبب: يلزم تحديث Downloadal. لم يتجدد: ") + names(signin, lang))
+    elif signin and refused:
+        lines.append(say(f"Code {code}. Check your account at account.apple.com. Not renewed: ",
+                         f"الرمز {code}. تحقق من حسابك في account.apple.com. لم يتجدد: ") + names(signin, lang))
+    elif signin:
         lines.append(say("Open Downloadal and press Install to sign in: ", "افتح Downloadal واضغط «ثبّت» لتسجيل الدخول: ")
                      + names(signin, lang))
     if waiting:
