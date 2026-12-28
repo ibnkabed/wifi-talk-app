@@ -1,7 +1,8 @@
 """Downloadal: installs iPhone apps (IPA files the user downloads) from Windows with a free Apple Account, and renews them.
 
 Tray icon + flyout window + local server, in one process. A second start only shows the window of the copy
-already running. `--show` opens the window at start; `--background` starts hidden (used at sign-in to Windows).
+already running. `--show` opens the window at start; `--background` starts hidden (used at sign-in to Windows);
+`--renew-due` (the daily task) starts hidden only when an app is due, and closes once nothing is left to renew.
 """
 from __future__ import annotations
 
@@ -14,7 +15,6 @@ import sys
 import threading
 import time
 import urllib.request
-import winreg
 from logging.handlers import RotatingFileHandler
 
 from dl import paths
@@ -23,7 +23,7 @@ from dl.paths import APP_ID, APP_NAME, DATA, LOGS
 MUTEX = "Local\\IbnKabed.Downloadal"
 SESSION = DATA / "session.json"
 PREFERRED_PORT = 47931
-RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+IDLE_EXIT_S = 15 * 60          # when a daily task renews, Downloadal closes this long after its window was last open
 
 
 def _setup_logging() -> None:
@@ -45,23 +45,6 @@ def _free_port() -> int:
     raise OSError("no free local port")
 
 
-def set_autostart(on: bool) -> None:
-    """Starts Downloadal hidden at sign-in to Windows, so apps are renewed without opening it."""
-    if not getattr(sys, "frozen", False):
-        return
-    try:
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
-            if on:
-                winreg.SetValueEx(key, APP_NAME, 0, winreg.REG_SZ, f'"{sys.executable}" --background')
-            else:
-                try:
-                    winreg.DeleteValue(key, APP_NAME)
-                except FileNotFoundError:
-                    pass
-    except OSError as error:
-        logging.warning("autostart: %s", error)
-
-
 def _show_running_copy() -> None:
     try:
         session = json.loads(SESSION.read_text(encoding="utf-8"))
@@ -74,6 +57,17 @@ def _show_running_copy() -> None:
         pass
 
 
+def may_close(manager, flyout, state: dict, now: float) -> bool:
+    """Without «keep running», Downloadal closes by itself: right after its work when the task opened it, and some
+    time after its window was last open otherwise. It stays while an app needs the user, so the icon can say so."""
+    if flyout.visible:
+        state["seen"] = now
+        return False
+    if manager.settings.get("autostart"):
+        return False
+    return manager.finished() and now - state["seen"] >= IDLE_EXIT_S and manager.success_until < now
+
+
 def selftest() -> int:
     """Imports everything the app needs and asks the engine its version (used to check a build)."""
     result = {"ok": True, "version": paths.VERSION}
@@ -82,12 +76,13 @@ def selftest() -> int:
         import uvicorn  # noqa: F401
         import webview  # noqa: F401
 
-        from dl import core, flyout, library, manager, server, tray  # noqa: F401
+        from dl import background, core, flyout, library, manager, notify, reconnect, server, tray  # noqa: F401
         assert (paths.STATIC / "index.html").exists()
         version = core.run_simple(["version"])
         assert version.get("event") == "version", version
         result["core"] = version.get("version")
-        tray.tray_image(True)
+        tray.tray_image("red")
+        assert reconnect.running(), "no running programs listed"
     except Exception as error:  # noqa: BLE001
         result = {"ok": False, "error": f"{error.__class__.__name__}: {error}"}
     (DATA / "selftest.json").write_text(json.dumps(result), encoding="utf-8")
@@ -101,7 +96,8 @@ def main(argv: list[str]) -> int:
     kernel32 = ctypes.windll.kernel32
     mutex = kernel32.CreateMutexW(None, False, MUTEX)
     if kernel32.GetLastError() == 183:          # ERROR_ALREADY_EXISTS
-        _show_running_copy()
+        if "--renew-due" not in argv:           # the running copy renews by itself
+            _show_running_copy()
         return 0
     _setup_logging()
     try:
@@ -109,23 +105,30 @@ def main(argv: list[str]) -> int:
     except Exception:  # noqa: BLE001
         pass
 
+    from dl.manager import Manager
+
+    manager = Manager()
+    by_task = "--renew-due" in argv
+    if by_task and not manager.due() and not manager.attention():
+        return 0
+
     import uvicorn
 
+    from dl import background, notify
     from dl.flyout import Flyout
-    from dl.manager import Manager
     from dl.server import build_app
     from dl.tray import ICON_GUID, Tray
 
     port, secret = _free_port(), secrets.token_urlsafe(24)
     SESSION.write_text(json.dumps({"port": port, "secret": secret}), encoding="utf-8")
-    manager = Manager()
-    set_autostart(bool(manager.settings.get("autostart", True)))
+    manager.tell = notify.tell
+    background.apply(manager)
     flyout = Flyout(f"http://127.0.0.1:{port}/", ICON_GUID)
 
     def stop_all():
         flyout.quit()
 
-    tray = Tray(on_open=flyout.toggle, on_renew=lambda: threading.Thread(target=manager.renew_now, daemon=True).start(),
+    tray = Tray(on_open=flyout.toggle, on_renew=lambda: threading.Thread(target=manager.renew_now, args=(True,), daemon=True).start(),
                 on_stop=stop_all)
     for _ in range(3):
         if tray.start():
@@ -140,7 +143,7 @@ def main(argv: list[str]) -> int:
     manager.on_added.append(lambda added: flyout.show())      # a new IPA in Downloads: show it at once
     threading.Thread(target=manager.run_watch, name="watch", daemon=True).start()
 
-    app = build_app(manager, window=flyout, secret=secret, autostart=set_autostart)
+    app = build_app(manager, window=flyout, secret=secret, background=background.apply)
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None, access_log=False))
     server_thread = threading.Thread(target=server.run, name="server", daemon=True)
     server_thread.start()
@@ -149,11 +152,24 @@ def main(argv: list[str]) -> int:
             break
         time.sleep(0.1)
 
-    if "--show" in argv or "--background" not in argv:
+    if "--show" in argv or ("--background" not in argv and not by_task):
         threading.Timer(1.0, flyout.show).start()
+
+    def tend():
+        """Repaints the icon, and closes a copy that has nothing left to do."""
+        state = {"seen": float("-inf") if by_task else time.time()}
+        while not ended.wait(1):
+            tray.update(manager)
+            if may_close(manager, flyout, state, time.time()):
+                logging.info("nothing left to do: closing until the next daily run")
+                flyout.quit()
+                return
+    ended = threading.Event()
+    threading.Thread(target=tend, name="tend", daemon=True).start()
     try:
         flyout.run()
     finally:
+        ended.set()
         manager.stop()
         server.should_exit = True
         server_thread.join(10)

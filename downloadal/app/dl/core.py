@@ -69,6 +69,8 @@ class Job:
         self.state: dict = {"app": app_key, "udid": udid, "step": "starting", "progress": 0.0,
                             "ask": None, "error": None, "done": None, "started": time.time()}
         self.on_end = on_end
+        self.ended = threading.Event()
+        self.cancelled = False
         args = [str(core_exe()), "install", "--udid", udid, "--ipa", str(ipa), "--apple-id", apple_id,
                 "--service", service]
         if remember:
@@ -116,14 +118,18 @@ class Job:
                     self.state["done"] = event
         self.proc.wait()
         with self._lock:
-            if not self.state["done"] and not self.state["error"]:
+            if self.cancelled and not self.state["done"]:
+                self.state["error"] = "aborted"
+            elif not self.state["done"] and not self.state["error"]:
                 self.state["error"] = "the signing engine stopped"
             self.state["ask"] = None
-        if self.on_end:
-            try:
+        try:
+            if self.on_end:
                 self.on_end(self)
-            except Exception:  # noqa: BLE001
-                log.exception("job end")
+        except Exception:  # noqa: BLE001
+            log.exception("job end")
+        finally:
+            self.ended.set()
 
     def answer(self, payload: dict) -> None:
         """Sends the page's answer (password or two-factor choice) to dlcore."""
@@ -137,6 +143,7 @@ class Job:
 
     def cancel(self) -> None:
         if self.running:
+            self.cancelled = True
             self.answer({"abort": True})
             try:
                 self.proc.wait(5)

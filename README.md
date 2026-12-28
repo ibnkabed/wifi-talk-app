@@ -68,7 +68,7 @@ The phone app must be version 1.1 or later to show the Mac's keys.
 3. The first time, on the iPhone: turn on Developer Mode (Settings › Privacy & Security), then trust your account (Settings › General › VPN & Device Management).
 4. Open WiFi Talk, then enter the computer's address and PIN. Both devices must be on the same Wi-Fi.
 
-With a free Apple Account an installed app runs for 7 days. Downloadal renews it by itself every 5 days (a setting you can change) while it runs and the iPhone is on the same Wi-Fi (or the cable). Your password goes to Apple only, and is kept in Windows Credential Manager only if you tick "Remember". Downloadal's source code is in [ibnkabed/downloadal](https://github.com/ibnkabed/downloadal).
+With a free Apple Account an installed app runs for 7 days. Downloadal renews it by itself every 5 days (a setting you can change) when the iPhone is on the same Wi-Fi (or the cable). Your password goes to Apple only, and is kept in Windows Credential Manager only if you tick "Remember". Downloadal's source code is in [ibnkabed/downloadal](https://github.com/ibnkabed/downloadal).
 
 From a Mac, or to use another sideloading tool, `WiFiTalk-unsigned.ipa` stays in the release.
 

@@ -17,6 +17,7 @@ CORE = ROOT / "core" / "target" / "release" / "dlcore.exe"
 
 
 def main() -> None:
+    subprocess.run([sys.executable, str(ROOT / "ci" / "version_guard.py"), "build", "Desktop"], check=True)
     if not CORE.exists():
         raise SystemExit("dlcore.exe is missing: run cargo build --release in core/ first.")
     subprocess.run([

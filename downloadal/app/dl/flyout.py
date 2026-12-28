@@ -16,7 +16,8 @@ from .paths import APP_NAME, DATA
 
 log = logging.getLogger("dl.flyout")
 
-WIDTH, HEIGHT = 400, 600      # logical pixels
+WIDTH, HEIGHT = 400, 600      # logical pixels; the height then follows the page (fit)
+MIN_HEIGHT, MAX_HEIGHT = 320, 680
 MARGIN = 12                   # physical pixels between the window and the screen edge
 REOPEN_GUARD_S = 0.4          # a click on the icon that just hid the window must not reopen it
 GWL_EXSTYLE, WS_EX_TOOLWINDOW, WS_EX_APPWINDOW = -20, 0x80, 0x40000
@@ -109,6 +110,7 @@ class Flyout:
         self._owned, self._looks, self._outside, self._front = False, 0, 0, 0
         self._quitting = False
         self._in_dialog = False
+        self._scale = 1.0
         self._ready = threading.Event()
 
     # ---------- life cycle (main thread) ----------
@@ -135,6 +137,8 @@ class Flyout:
                 # window: WinForms' ShowInTaskbar would recreate it and abort WebView2's start.
                 user32 = ctypes.windll.user32
                 hwnd = self.native.Handle.ToInt64()
+                # Not Width / WIDTH: a frameless window is a frame narrower than what was asked.
+                self._scale = (user32.GetDpiForWindow(wintypes.HWND(hwnd)) or 96) / 96
                 user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
                 user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
                 user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
@@ -216,15 +220,37 @@ class Flyout:
         except Exception:  # noqa: BLE001
             log.exception("flyout action")
 
+    def _place(self, height: int | None = None) -> None:
+        """Puts the window above its icon, with a new height in physical pixels when one is given (GUI thread)."""
+        from System.Drawing import Rectangle
+        from System.Windows.Forms import Screen
+
+        area = Screen.PrimaryScreen.WorkingArea
+        width = self.native.Width
+        height = min(height or self.native.Height, area.Bottom - area.Top - 2 * MARGIN)
+        x, y = place((area.Left, area.Top, area.Right, area.Bottom), (width, height), tray_icon_rect(self.tray_guid))
+        self.native.Bounds = Rectangle(x, y, width, height)
+
+    def fit(self, height: int) -> None:
+        """The page asks for the height its content needs, in logical pixels."""
+        def _fit():                # the scale is known only once the window is ready
+            wanted = round(min(max(height, MIN_HEIGHT), MAX_HEIGHT) * self._scale)
+            wanted += self.native.Height - self.native.ClientSize.Height
+            if abs(self.native.Height - wanted) < 2:
+                return
+            before = self.native.Height
+            if self.visible:
+                self._place(wanted)
+            else:
+                from System.Drawing import Size
+                self.native.Size = Size(self.native.Width, wanted)
+            if self.native.Height != before:
+                log.info("height %s, asked %s at scale %.2f", self.native.ClientSize.Height, height, self._scale)
+        self._invoke(_fit)
+
     def show(self) -> None:
         def _show():
-            from System.Drawing import Point
-            from System.Windows.Forms import Screen
-
-            area = Screen.PrimaryScreen.WorkingArea
-            x, y = place((area.Left, area.Top, area.Right, area.Bottom),
-                         (self.native.Width, self.native.Height), tray_icon_rect(self.tray_guid))
-            self.native.Location = Point(x, y)
+            self._place()
             self.visible = True
             self.native.Show()
             self.native.Activate()

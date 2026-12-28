@@ -3,15 +3,20 @@
 Downloadal holds no app list. The user downloads an app's IPA (from the app's page, or anywhere) and Downloadal
 picks it up from the Downloads folder by itself, or the user adds a file by hand. Each IPA is copied into the
 library (%LOCALAPPDATA%\\Downloadal\\library), so renewals keep working after the download is deleted, and is known
-by its bundle id: a newer file of the same app replaces the older one.
+by its bundle id: a newer file of the same app replaces the older one, and an older file found by itself never does.
+
+An app added by hand has a folder of its own: Downloadal takes later versions of that app from there too. A copy is
+checked against its source, and against the `<file>.ipa.sha256` beside it when there is one.
 """
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import json
 import logging
 import os
 import plistlib
+import re
 import shutil
 import struct
 import threading
@@ -56,6 +61,36 @@ def downloads_folder() -> Path:
     return Path.home() / "Downloads"
 
 
+def same_folder(a, b) -> bool:
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def version_key(version: str) -> tuple:
+    """1.10 is newer than 1.9, and 1.2 is the same version as 1.2.0."""
+    numbers = [int(n) for n in re.findall(r"\d+", version or "")]
+    while numbers and numbers[-1] == 0:
+        numbers.pop()
+    return tuple(numbers)
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def published_sha256(path: Path) -> str | None:
+    """The checksum published for this very file, in `<name>.ipa.sha256` beside it."""
+    try:
+        with open(path.with_name(path.name + ".sha256"), encoding="utf-8", errors="ignore") as f:
+            found = re.search(r"\b[0-9a-fA-F]{64}\b", f.read(4096))
+    except OSError:
+        return None
+    return found.group(0).lower() if found else None
+
+
 # ---------- reading an IPA ----------
 def _app_dir(names: list[str]) -> str:
     for name in names:
@@ -81,7 +116,8 @@ def read_ipa(path: Path) -> dict:
             raise ValueError("the app has no valid bundle id")
         name = str(info.get("CFBundleDisplayName") or info.get("CFBundleName") or bundle)[:80]
         version = str(info.get("CFBundleShortVersionString") or info.get("CFBundleVersion") or "")[:40]
-        return {"bundle_id": bundle, "name": name, "version": version, "icon": _icon(z, names, base, info)}
+        build = str(info.get("CFBundleVersion") or "")[:40]
+        return {"bundle_id": bundle, "name": name, "version": version, "build": build, "icon": _icon(z, names, base, info)}
 
 
 def _icon(z: zipfile.ZipFile, names: list[str], base: str, info: dict) -> bytes | None:
@@ -157,6 +193,7 @@ class Library:
         self.index.setdefault("apps", {})
         self.index.setdefault("seen", {})    # a file already read (path -> "size:mtime"), so it is read once
         self._sizes: dict[str, tuple[int, float, float]] = {}
+        self.skipped: dict | None = None     # the last older file that was not taken, for the window to say so
 
     def _save(self) -> None:
         LIBRARY.mkdir(parents=True, exist_ok=True)
@@ -181,28 +218,63 @@ class Library:
         return path if key in self.index["apps"] and path.exists() else None
 
     def add(self, source: Path, origin: str = "file") -> dict:
-        """Reads an IPA and keeps a copy of it. Raises ValueError when it is not an iPhone app."""
+        """Reads an IPA and keeps a checked copy of it. Raises ValueError when it is not an iPhone app or is damaged.
+        An app added by hand from outside Downloads takes its later versions from that folder (`folder`)."""
+        source = Path(source)
         try:
             meta = read_ipa(source)
         except (zipfile.BadZipFile, plistlib.InvalidFileException, KeyError) as error:
             raise ValueError(f"not an iPhone app: {error}") from error
         key = meta["bundle_id"]
-        LIBRARY.mkdir(parents=True, exist_ok=True)
-        tmp = LIBRARY / f"{key}.part"
-        shutil.copyfile(source, tmp)
-        tmp.replace(self.ipa(key))
-        icon = LIBRARY / f"{key}.png"
-        if meta["icon"]:
-            icon.write_bytes(meta["icon"])
-        else:
-            icon.unlink(missing_ok=True)
+        digest = sha256_of(source)
+        published = published_sha256(source)
+        if published and published != digest:
+            raise ValueError("checksum")
         with self._lock:
+            LIBRARY.mkdir(parents=True, exist_ok=True)
+            tmp = LIBRARY / f"{key}.part"
+            try:
+                shutil.copyfile(source, tmp)
+                if sha256_of(tmp) != digest:
+                    raise ValueError("copy")
+                tmp.replace(self.ipa(key))
+            finally:
+                tmp.unlink(missing_ok=True)
+            icon = LIBRARY / f"{key}.png"
+            if meta["icon"]:
+                icon.write_bytes(meta["icon"])
+            else:
+                icon.unlink(missing_ok=True)
+            folder = (self.index["apps"].get(key) or {}).get("folder")
+            if origin == "file":
+                folder = None if same_folder(source.parent, self.watch) else str(source.parent)
+                # What is there now was the user's to choose from: only files that come later are taken by themselves.
+                for path in self._ipas(source.parent):
+                    self._mark_seen(path)
             self.index["apps"][key] = {"key": key, "name": meta["name"], "version": meta["version"],
+                                       "build": meta["build"], "sha256": digest, "folder": folder,
                                        "file": source.name, "origin": origin, "added_at": time.time(),
                                        "icon": bool(meta["icon"])}
+            if self.skipped and self.skipped["key"] == key:
+                self.skipped = None
             self._save()
         log.info("added %s %s from %s", key, meta["version"], origin)
         return self.get(key)
+
+    def digest(self, key: str) -> str | None:
+        """The SHA-256 of the copy kept for this app (computed once for a copy an earlier version kept)."""
+        with self._lock:
+            app = self.index["apps"].get(key)
+            if app is None:
+                return None
+            if not app.get("sha256"):
+                try:
+                    app["sha256"] = sha256_of(self.ipa(key))
+                    app.setdefault("build", "")
+                    self._save()
+                except OSError:
+                    return None
+            return app["sha256"]
 
     def remove(self, key: str) -> None:
         with self._lock:
@@ -212,15 +284,37 @@ class Library:
         for suffix in (".ipa", ".png"):
             (LIBRARY / f"{key}{suffix}").unlink(missing_ok=True)
 
-    def scan(self, now: float | None = None) -> list[dict]:
-        """Adds every IPA that finished downloading in the watched folder since the last look; returns the new ones."""
-        now = now or time.time()
-        added = []
+    @staticmethod
+    def _ipas(folder) -> list[Path]:
         try:
-            files = [p for p in self.watch.iterdir() if p.suffix.lower() == ".ipa" and p.is_file()]
+            return [p for p in Path(folder).iterdir() if p.suffix.lower() == ".ipa" and p.is_file()]
+        except OSError:                          # a drive that is not there now
+            return []
+
+    def _mark_seen(self, path: Path) -> None:
+        try:
+            st = path.stat()
         except OSError:
-            return added
-        for path in files:
+            return
+        self.index["seen"][str(path)] = f"{st.st_size}:{int(st.st_mtime)}"
+
+    def scan(self, now: float | None = None) -> list[dict]:
+        """Takes every IPA that finished downloading since the last look: any app from the Downloads folder, and from
+        the folder of an app added by hand only that app. Returns what was taken."""
+        now = now or time.time()
+        with self._lock:
+            own: dict[str, set[str]] = {}
+            for app in self.index["apps"].values():
+                if app.get("folder") and not same_folder(app["folder"], self.watch):
+                    own.setdefault(app["folder"], set()).add(app["key"])
+        added = self._scan_folder(self.watch, None, now)
+        for folder, keys in own.items():
+            added += self._scan_folder(Path(folder), keys, now)
+        return added
+
+    def _scan_folder(self, folder: Path, only: set[str] | None, now: float) -> list[dict]:
+        added = []
+        for path in self._ipas(folder):
             try:
                 st = path.stat()
             except OSError:
@@ -235,14 +329,33 @@ class Library:
                 continue
             if now - last[2] < SETTLE_S:
                 continue
+            try:
+                app = self._take(path, only)
+            except (ValueError, zipfile.BadZipFile, plistlib.InvalidFileException, KeyError) as error:
+                log.info("skipped %s: %s", path.name, error)
+                app = None
+            except OSError as error:             # in use now (an install reads the kept copy): looked at again later
+                log.info("not read yet %s: %s", path.name, error)
+                continue
             with self._lock:
                 self.index["seen"][key] = sign
                 self._save()
-            try:
-                added.append(self.add(path, origin="downloads"))
-            except (ValueError, OSError) as error:
-                log.info("skipped %s: %s", path.name, error)
+            if app:
+                added.append(app)
         return added
+
+    def _take(self, path: Path, only: set[str] | None) -> dict | None:
+        """Adds a file found by itself, unless it is an older version than the one kept."""
+        meta = read_ipa(path)
+        if only is not None and meta["bundle_id"] not in only:
+            return None
+        have = self.get(meta["bundle_id"])
+        if have and self.ipa(have["key"]).exists() and version_key(meta["version"]) < version_key(have["version"]):
+            log.info("%s is older than the copy kept, not taken", path.name)
+            self.skipped = {"key": have["key"], "name": have["name"], "version": meta["version"],
+                            "have": have["version"], "at": time.time()}
+            return None
+        return self.add(path, origin="downloads" if only is None else "folder")
 
     def migrate(self, installed: list[dict]) -> bool:
         """Downloadal 1.1 downloaded its five apps itself: their IPAs come into the library under their bundle id,

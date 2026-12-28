@@ -5,34 +5,17 @@ or read the window's questions.
 """
 from __future__ import annotations
 
-import ctypes
 import os
 import secrets
 import subprocess
 import sys
+import threading
 
+from .lang import ui_language
 from .paths import STATIC, VERSION
 
 
-def ui_language() -> str:
-    """Arabic when Windows (or macOS) speaks Arabic, English otherwise (DOWNLOADAL_LANG overrides, for checks)."""
-    forced = os.environ.get("DOWNLOADAL_LANG")
-    if forced in ("ar", "en"):
-        return forced
-    if sys.platform == "darwin":
-        try:
-            out = subprocess.run(["defaults", "read", "-g", "AppleLanguages"], capture_output=True, timeout=5).stdout
-            first = out.decode("utf-8", "replace").replace("(", "").strip().split(",")[0].strip(' "\n')
-            return "ar" if first.startswith("ar") else "en"
-        except (OSError, subprocess.SubprocessError):
-            return "en"
-    try:
-        return "ar" if ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF == 0x01 else "en"
-    except Exception:  # noqa: BLE001
-        return "en"
-
-
-def build_app(manager, window=None, secret: str | None = None, autostart=None):
+def build_app(manager, window=None, secret: str | None = None, background=None):
     from fastapi import Body, FastAPI, Request
     from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
     from fastapi.staticfiles import StaticFiles
@@ -59,12 +42,24 @@ def build_app(manager, window=None, secret: str | None = None, autostart=None):
         manager.refresh_devices()
         return view()
 
+    @app.post("/api/search")
+    def search():
+        """«Look for iPhones»: when none is seen, Apple's device service is started again and they are looked for."""
+        if not manager.refresh_devices() and not manager.busy():
+            def look():
+                manager.find_and_wait()
+                if window and sys.platform != "darwin":      # Apple Devices took the focus, so the flyout hid itself
+                    window.show()
+            threading.Thread(target=look, name="look", daemon=True).start()
+        return view()
+
     @app.post("/api/install")
     def install(body: dict = Body(...)):
         apple_id = str(body.get("apple_id") or "").strip()
         if "@" not in apple_id:
             return JSONResponse(view(error="apple-id"), 400)
-        error = manager.install(str(body.get("app")), str(body.get("udid")), apple_id, bool(body.get("remember", True)))
+        error = manager.install(str(body.get("app")), str(body.get("udid")), apple_id, bool(body.get("remember", True)),
+                                paid=bool(body.get("paid")))
         return JSONResponse(view(error=error), 409 if error else 200)
 
     @app.post("/api/answer")
@@ -80,13 +75,13 @@ def build_app(manager, window=None, secret: str | None = None, autostart=None):
 
     @app.post("/api/renew")
     def renew():
-        manager.renew_now()
+        manager.renew_now(force=True)
         return view()
 
     @app.post("/api/forget")
     def forget(body: dict = Body(...)):
-        manager.forget_app(str(body.get("app")), str(body.get("udid")))
-        return view()
+        error = manager.forget_app(str(body.get("app")), str(body.get("udid")))
+        return JSONResponse(view(error=error), 409 if error else 200)
 
     @app.post("/api/add-file")
     def add_file():
@@ -99,8 +94,8 @@ def build_app(manager, window=None, secret: str | None = None, autostart=None):
 
     @app.post("/api/remove")
     def remove(body: dict = Body(...)):
-        manager.remove_app(str(body.get("app")))
-        return view()
+        error = manager.remove_app(str(body.get("app")))
+        return JSONResponse(view(error=error), 409 if error else 200)
 
     @app.post("/api/open-downloads")
     def open_downloads():
@@ -122,18 +117,27 @@ def build_app(manager, window=None, secret: str | None = None, autostart=None):
     def settings(body: dict = Body(...)):
         if "autostart" in body:
             manager.save_settings(autostart=bool(body["autostart"]))
-            if autostart:
-                autostart(bool(body["autostart"]))
         if "auto_renew" in body:
             manager.save_settings(auto_renew=bool(body["auto_renew"]))
         if "renew_every_days" in body:
             manager.save_settings(renew_every_days=body["renew_every_days"])
+        if background:
+            background(manager)
         return view()
 
     @app.post("/api/window/show")
     def show():
         if window:
             window.show()
+        return {"ok": True}
+
+    @app.post("/api/window/height")
+    def height(body: dict = Body(...)):
+        if window and hasattr(window, "fit"):
+            try:
+                window.fit(int(body.get("height")))
+            except (TypeError, ValueError):
+                pass
         return {"ok": True}
 
     @app.post("/api/window/hide")

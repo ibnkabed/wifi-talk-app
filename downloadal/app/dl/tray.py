@@ -1,8 +1,9 @@
 """Tray icon: Downloadal's master switch.
 
-The mark is white; a red dot means an app needs the user (a renewal failed, Apple wants a new sign-in, or an app
-stops within 12 hours because its iPhone could not be reached).
-Left click toggles the window. Menu: open, renew now, then Quit last (asks first).
+The whole mark takes the colour of the state, and the tip says why: white, all is well; blue, installing or renewing;
+green, just renewed; orange, a renewal waits for the iPhone and is tried again by itself; red, an app needs the user (a
+renewal failed, Apple wants a new sign-in, or an app stops within 12 hours because its iPhone could not be reached).
+Left click toggles the window. Menu: open, renew now, then Quit last (at once).
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import uuid
 
 from PIL import Image, ImageDraw
 
+from .lang import names, ui_language
 from .paths import APP_NAME, ASSETS
 
 log = logging.getLogger("dl.tray")
@@ -26,17 +28,36 @@ NIM_ADD, NIM_DELETE = 0, 2
 MARK = ASSETS / "tray-mark.png"
 
 
-def tray_image(attention: bool = False, size: int = TRAY_SIZE) -> Image.Image:
-    """The white mark, with a red dot in its corner when an app needs the user."""
+COLOURS = {"white": (255, 255, 255), "blue": (10, 132, 255), "green": (52, 199, 89), "orange": (242, 162, 58),
+           "red": (255, 59, 48)}
+TIPS = {
+    "working": ("installing or renewing", "جارٍ التثبيت أو التجديد"),
+    "renewed": ("your apps were renewed", "تم تجديد التطبيقات"),
+    "waiting": ("waiting for your iPhone to renew", "ينتظر الآيفون ليجدد"),
+    "sign-in": ("Apple asks you to sign in again", "تطلب Apple تسجيل الدخول من جديد"),
+    "failed": ("could not renew", "تعذّر تجديد"),
+    "stopping": ("stops soon, connect your iPhone", "يتوقف قريبًا، صِل الآيفون"),
+}
+
+
+def tray_image(colour: str = "white", size: int = TRAY_SIZE) -> Image.Image:
+    """The mark's own shape filled with one colour."""
     try:
-        img = Image.open(MARK).convert("RGBA").resize((size, size), Image.LANCZOS)
+        shape = Image.open(MARK).convert("RGBA").getchannel("A").resize((size, size), Image.LANCZOS)
     except OSError:
-        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        ImageDraw.Draw(img).rounded_rectangle((4, 4, size - 4, size - 4), 10, outline=(255, 255, 255, 255), width=4)
-    if attention:
-        d = size // 3
-        ImageDraw.Draw(img).ellipse((size - d - 1, 1, size - 1, d + 1), fill=(255, 59, 48, 255))
+        shape = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(shape).rounded_rectangle((4, 4, size - 4, size - 4), 10, outline=255, width=4)
+    img = Image.new("RGBA", (size, size), (*COLOURS[colour], 255))
+    img.putalpha(shape)
     return img
+
+
+def tip(reason: str, apps: list[str], lang: str) -> str:
+    """Windows shows at most 127 characters."""
+    if not reason:
+        return APP_NAME
+    text = f"{APP_NAME} — {TIPS[reason][lang == 'ar']}"
+    return (text + (f": {names(apps, lang)}" if apps else ""))[:120]
 
 
 def confirm_close() -> bool:
@@ -80,15 +101,18 @@ class Tray:
     def __init__(self, on_open, on_renew, on_stop, confirm=confirm_close) -> None:
         self.on_open, self.on_renew, self.on_stop, self.confirm = on_open, on_renew, on_stop, confirm
         self.icon = None
-        self.attention = False
+        self.shown = ("white", APP_NAME)
+        self.lang = ui_language()
+        self._lock = threading.Lock()
         self._asking = False
 
     def entries(self):
+        ar = self.lang == "ar"
         return [
-            (f"Open {APP_NAME}", self.on_open),
-            ("Renew apps now", self.on_renew),
+            (f"افتح {APP_NAME}" if ar else f"Open {APP_NAME}", self.on_open),
+            ("جدّد التطبيقات الآن" if ar else "Renew apps now", self.on_renew),
             (None, None),
-            (f"Quit {APP_NAME}", self.stop_clicked),
+            (f"إغلاق {APP_NAME}" if ar else f"Quit {APP_NAME}", self.stop_clicked),
         ]
 
     def stop_clicked(self) -> None:
@@ -126,15 +150,18 @@ class Tray:
         return ready.wait(10)
 
     def update(self, manager) -> None:
-        attention = manager.attention()
-        if attention == self.attention or self.icon is None:
-            return
-        self.attention = attention
-        try:
-            self.icon.icon = tray_image(attention)
-            self.icon.title = f"{APP_NAME} — an app needs you" if attention else APP_NAME
-        except Exception as error:  # noqa: BLE001
-            log.warning("tray paint failed: %s", error)
+        colour, reason, apps = manager.status()
+        look = (colour, tip(reason, apps, self.lang))
+        with self._lock:
+            if look == self.shown or self.icon is None:
+                return
+            try:
+                if look[0] != self.shown[0]:
+                    self.icon.icon = tray_image(colour)
+                self.icon.title = look[1]
+                self.shown = look
+            except Exception as error:  # noqa: BLE001
+                log.warning("tray paint failed: %s", error)
 
     def stop(self) -> None:
         if self.icon is not None:

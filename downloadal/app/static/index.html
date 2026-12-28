@@ -47,6 +47,13 @@ select,input[type=email],input[type=password],input[type=text] { width:100%; hei
 .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
 .err { color:var(--red); background:var(--red-bg); border-radius:8px; padding:8px; margin-top:8px; font-size:12.5px; user-select:text; word-break:break-word; }
 .warnbox { color:var(--warn); background:var(--warn-bg); border-radius:8px; padding:8px; margin:6px 12px 0; font-size:12px; }
+.sec { font-size:12px; color:var(--muted); margin:10px 2px 0; }
+.go.upd { background:var(--ok); }
+.lnk { border:0; background:none; color:var(--accent); padding:0; font-size:inherit; }
+.plan { display:flex; align-items:center; gap:8px; margin:8px 12px 0; font-size:12px; }
+.plan span { flex:1; }
+.warnbox .btns { margin-top:6px; }
+.raw { color:var(--muted); font-size:11px; margin-top:4px; }
 .foot { font-size:11px; color:var(--muted); text-align:center; padding:0 12px 8px; }
 </style>
 </head>
@@ -57,12 +64,14 @@ select,input[type=email],input[type=password],input[type=text] { width:100%; hei
 <div class="row"><label id="l-iphone"></label><select id="device"></select>
   <div class="st" id="devhint"></div></div>
 <div class="row"><label id="l-account"></label><input type="email" id="apple" autocomplete="username" spellcheck="false" dir="ltr">
-  <div class="check"><input type="checkbox" id="remember" checked><span id="l-remember"></span></div>
-  <div class="check" id="signedrow" hidden><button class="ghost" id="signout"></button></div></div>
-<div class="warnbox" id="limit" hidden></div>
+  <div class="check"><input type="checkbox" id="remember" checked><span id="l-remember" style="flex:1"></span>
+    <span id="signedrow" hidden><button class="lnk" id="signout"></button></span></div></div>
+<div class="warnbox" id="full" hidden></div>
+<div class="warnbox" id="skipped" hidden></div>
 
 <div class="list" id="apps"></div>
 <div class="warnbox" id="adderr" hidden></div>
+<div class="plan" id="planrow" hidden><span id="plan"></span><button class="ghost" id="renew"></button></div>
 <div class="adds"><button class="ghost" id="addfile"></button><button class="ghost" id="opendl"></button></div>
 <div class="note" id="notes"></div>
 <div class="foot"><label class="check" style="justify-content:center"><input type="checkbox" id="autostart"><span id="l-autostart"></span></label>
@@ -78,7 +87,7 @@ const AR = document.documentElement.lang === "ar";
 const MAC = document.documentElement.dataset.os === "mac";
 const T = (en, ar) => AR ? ar : en;
 const $ = id => document.getElementById(id);
-let armed = "", addError = "";
+let armed = "", addError = "", full = null, fitted = 0, fittedAt = 0;
 let S = null, selected = localStorage.getItem("udid") || "", typing = false;
 
 async function api(path, body) {
@@ -95,35 +104,53 @@ function texts() {
   $("reload").title = T("Look for iPhones", "ابحث عن الجوالات");
   $("l-iphone").textContent = T("iPhone", "الجوال");
   $("l-account").textContent = T("Apple Account (a free one is enough)", "حساب Apple (يكفي حساب مجاني)");
-  $("l-remember").textContent = T("Remember the password to renew apps by itself", "احفظ كلمة المرور ليجدد التطبيقات وحده");
+  $("l-remember").textContent = T("Remember the password (renewals need it)", "احفظ كلمة المرور (تلزم للتجديد)");
   $("l-autorenew").textContent = T("Renew the apps by itself every", "جدّد التطبيقات تلقائيًا كل");
   $("every").innerHTML = [1, 2, 3, 4, 5, 6].map(d => `<option value="${d}">${AR ? dayWord(d) : d === 1 ? "1 day" : `${d} days`}</option>`).join("");
-  $("l-autostart").textContent = MAC ? T("Open at login (renewals need it)", "يعمل عند الدخول إلى Mac (يلزم للتجديد)")
-                                    : T("Start with Windows (renewals need it)", "يعمل مع بدء Windows (يلزم للتجديد)");
-  $("signout").textContent = T("Forget the saved password", "انسَ كلمة المرور المحفوظة");
+  $("l-autostart").textContent = MAC ? T("Open at login and keep running", "يعمل عند الدخول إلى Mac ويبقى شغالًا")
+                                    : T("Start with Windows and keep running", "يعمل مع بدء Windows ويبقى شغالًا");
+  $("signout").textContent = T("Forget it", "انسَها");
+  $("autostart").parentElement.title = T("Off: it opens by itself once a day, hidden, renews and closes. On: it also picks up downloads at any time.",
+    "عند إيقافه: يفتح وحده مرة في اليوم مخفيًا، فيجدد ثم يغلق. وعند تشغيله: يلتقط التنزيلات أيضًا في أي وقت.");
+  $("renew").textContent = T("Renew now", "جدّد الآن");
   $("addfile").textContent = T("Add an IPA file…", "أضف ملف IPA…");
   $("opendl").textContent = T("Open Downloads", "افتح التنزيلات");
   $("notes").innerHTML = T(
-    "Download an app's IPA and Downloadal picks it up from your Downloads folder. Your password goes to Apple only. With a free Apple Account an app works for 7 days; Downloadal renews it by itself (every 5 days unless you change it below) while it runs and the iPhone is on the same Wi-Fi or on the cable. Apple allows 3 such apps on one iPhone. First time: turn on <b>Developer Mode</b> (Settings › Privacy &amp; Security) and trust your account (Settings › General › VPN &amp; Device Management).",
-    "نزّل ملف IPA لأي تطبيق فيلتقطه Downloadal من مجلد التنزيلات. كلمة المرور تذهب إلى Apple وحدها. بحساب Apple المجاني يعمل التطبيق 7 أيام، ويجدده Downloadal تلقائيًا (كل 5 أيام ما لم تغيّرها في الأسفل) ما دام يعمل والجوال على شبكة Wi-Fi نفسها أو بالكابل. تسمح Apple بثلاثة تطبيقات كهذه على الجوال الواحد. أول مرة: فعّل <b>وضع المطوّر</b> (الإعدادات › الخصوصية والأمن) ثم وثّق حسابك (الإعدادات › عام › إدارة VPN والجهاز).");
+    "Download an app's IPA and Downloadal picks it up from your Downloads folder. Your password goes to Apple only. With a free Apple Account an app works for 7 days; Downloadal renews it by itself (every 5 days unless you change it below) when the iPhone is on the same Wi-Fi or on the cable. Apple allows 3 such apps on one iPhone. First time: turn on <b>Developer Mode</b> (Settings › Privacy &amp; Security) and trust your account (Settings › General › VPN &amp; Device Management).",
+    "نزّل ملف IPA لأي تطبيق فيلتقطه Downloadal من مجلد التنزيلات. كلمة المرور تذهب إلى Apple وحدها. بحساب Apple المجاني يعمل التطبيق 7 أيام، ويجدده Downloadal تلقائيًا (كل 5 أيام ما لم تغيّرها في الأسفل) إذا كان الجوال على شبكة Wi-Fi نفسها أو بالكابل. تسمح Apple بثلاثة تطبيقات كهذه على الجوال الواحد. أول مرة: فعّل <b>وضع المطوّر</b> (الإعدادات › الخصوصية والأمن) ثم وثّق حسابك (الإعدادات › عام › إدارة VPN والجهاز).");
 }
 
 function stepText(step) {
-  return ({ downloading: T("Downloading the app…", "تحميل التطبيق…"), starting: T("Starting…", "يبدأ…"),
+  return ({ looking: T("Looking for your iPhone… (up to two minutes)", "البحث عن الجوال… (حتى دقيقتين)"), starting: T("Starting…", "يبدأ…"),
     "signing-in": T("Signing in to Apple…", "تسجيل الدخول إلى Apple…"), preparing: T("Preparing your iPhone…", "تجهيز الجوال…"),
     signing: T("Signing the app…", "توقيع التطبيق…"), installing: T("Installing on the iPhone…", "التثبيت على الجوال…"),
     failed: T("Failed", "تعذّر") })[step] || step || "";
 }
 
-function errText(e) {
-  if (!e) return "";
-  if (e === "needs-sign-in") return T("Apple asks you to sign in again: press Install.", "تطلب Apple تسجيل الدخول من جديد: اضغط «ثبّت».");
-  if (e === "busy") return T("Another install is running.", "يوجد تثبيت آخر جارٍ.");
-  if (e === "apple-id") return T("Type your Apple Account email.", "اكتب بريد حساب Apple.");
-  if (e === "missing-ipa") return T("The app's file is missing: download its IPA again.", "ملف التطبيق مفقود: نزّل ملف IPA الخاص به من جديد.");
-  if (e === "unknown-app") return T("This app is no longer in Downloadal.", "لم يعد هذا التطبيق في Downloadal.");
-  return e;
+// What the user reads for an error: the sentence that says what to do, and the engine's own words under it when they add something.
+function errParts(e) {
+  e = String(e || ""); const has = t => e.toLowerCase().includes(t);
+  if (e === "needs-sign-in" || e === "no password" || has("no saved sign-in")) return [T("Apple asks you to sign in again: press Install.", "تطلب Apple تسجيل الدخول من جديد: اضغط «ثبّت».")];
+  if (e === "busy") return [T("Downloadal is installing or renewing now: wait until it ends.", "Downloadal يثبّت أو يجدد الآن: انتظر حتى ينتهي.")];
+  if (e === "aborted") return [T("Cancelled.", "أُلغي.")];
+  if (e === "apple-id") return [T("Type your Apple Account email.", "اكتب بريد حساب Apple.")];
+  if (e === "missing-ipa" || has("app file is missing")) return [T("The app's file is missing: download its IPA again.", "ملف التطبيق مفقود: نزّل ملف IPA الخاص به من جديد.")];
+  if (e === "unknown-app") return [T("This app is no longer in Downloadal.", "لم يعد هذا التطبيق في Downloadal.")];
+  if (e === "checksum") return [T("The file is damaged: it does not match the checksum published with it. Download it again.", "الملف تالف: لا يطابق بصمته المنشورة معه. نزّله من جديد.")];
+  if (e === "copy") return [T("The file could not be copied correctly. Try again.", "لم تكتمل نسخة سليمة من الملف. أعد المحاولة.")];
+  if (has("not connected")) return [T("Your iPhone was not found: connect it with the cable or to the same Wi-Fi, and unlock it.", "الجوال غير ظاهر: صِله بالكابل أو بشبكة Wi-Fi نفسها وافتح قفله.")];
+  if (has("usbmuxd")) return [MAC ? T("The Mac's iPhone service does not answer. Connect the iPhone with the cable and try again.", "خدمة الآيفون في Mac لا تستجيب. صِل الجوال بالكابل وأعد المحاولة.")
+    : T("Apple Devices (or iTunes) does not answer: install it from the Microsoft Store, or open it once.", "Apple Devices (أو iTunes) لا يستجيب: ثبّته من Microsoft Store، أو افتحه مرة."), e];
+  if (has("sign-in failed")) return [T("Apple did not accept the sign-in. Check the email and the password, and your internet connection.", "لم تقبل Apple تسجيل الدخول. تحقق من البريد وكلمة المرور ومن اتصالك بالإنترنت."), e];
+  if (has("signing failed") || has("developer session") || has("developer team") || has("could not register"))
+    return [T("Apple did not let the app be signed. Try again in a while.", "لم تسمح Apple بتوقيع التطبيق. أعد المحاولة بعد مدة."), e];
+  if (has("install failed")) return [T("The iPhone refused the app. Unlock it, check Developer Mode and the three-app limit, then try again.", "رفض الجوال التطبيق. افتح قفله، وتحقق من وضع المطوّر ومن حد التطبيقات الثلاثة، ثم أعد المحاولة."), e];
+  if (has("engine stopped")) return [T("The install stopped unexpectedly. Try again.", "توقف التثبيت فجأة. أعد المحاولة.")];
+  return [e];
 }
+const errText = e => e ? errParts(e)[0] : "";
+const errHtml = e => { const [say, raw] = errParts(e); return esc(say) + (raw ? `<div class="raw" dir="ltr">${esc(raw)}</div>` : ""); };
+const when = t => new Date(t * 1000).toLocaleString(AR ? "ar-SA-u-nu-latn-ca-gregory" : "en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 function render() {
   if (!S) return;
@@ -139,53 +166,101 @@ function render() {
   if (!devs.some(d => d.udid === selected) && devs.length) selected = devs[0].udid;
   $("device").innerHTML = devs.length ? devs.map(d => `<option value="${esc(d.udid)}" ${d.udid === selected ? "selected" : ""}>${esc(d.name || "iPhone")} — iOS ${esc(d.ios || "?")} (${d.connection === "wifi" ? "Wi-Fi" : T("cable", "كابل")})</option>`).join("")
     : `<option value="">${T("No iPhone found", "لا يوجد جوال")}</option>`;
-  $("devhint").textContent = devs.length ? "" : MAC ? T("Connect the iPhone with a cable, unlock it and tap Trust.",
+  $("reload").disabled = S.busy;
+  $("devhint").textContent = devs.length ? "" : S.searching ? T("Looking for your iPhone… (up to two minutes)", "البحث عن الجوال… (حتى دقيقتين)") : MAC ? T("Connect the iPhone with a cable, unlock it and tap Trust.",
     "صِل الجوال بالكابل، وافتح قفله، واضغط «وثوق».") : T("Connect the iPhone with a cable, unlock it and tap Trust. Apple Devices (or iTunes) must be installed.",
     "صِل الجوال بالكابل، وافتح قفله، واضغط «وثوق». ويلزم تثبيت Apple Devices (أو iTunes).");
-  const mine = S.installed.filter(r => r.udid === selected);
-  $("limit").hidden = mine.length < S.limit;
-  $("limit").textContent = T(`Apple allows ${S.limit} apps from a free account on one iPhone. Delete one from the iPhone before adding another.`,
-    `تسمح Apple بـ ${S.limit} تطبيقات من الحساب المجاني على الجوال الواحد. احذف واحدًا من الجوال قبل إضافة غيره.`);
+  // With no iPhone in sight the last one used is still listed with its apps.
+  const mine = S.installed.filter(r => r.udid === (selected || (S.installed[0] || {}).udid));
+  if (full && (S.busy || full.udid !== selected)) full = null;
+  $("full").hidden = !full;
+  if (full && $("full").dataset.app !== full.app) {
+    $("full").dataset.app = full.app;
+    $("full").innerHTML = T(`Not installed: ${S.limit} apps are already on this iPhone, the most Apple allows a free account. Delete one from the iPhone, press ✕ beside it here, then install this one.`,
+      `لم يُثبَّت: على هذا الجوال ${S.limit} تطبيقات، وهو أقصى ما تسمح به Apple للحساب المجاني. احذف أحدها من الجوال، ثم اضغط ✕ بجانبه هنا، وبعدها ثبّت هذا.`)
+      + `<div class="btns"><button class="ghost" id="fullok">${T("OK", "حسنًا")}</button><button class="ghost" id="paid">${T("My account is paid: install", "حسابي مدفوع: ثبّت")}</button></div>`;
+    $("fullok").onclick = () => { full = null; render(); };
+    $("paid").onclick = () => { const app = full.app; full = null; install(app, true); };
+  }
+  if (!full) $("full").dataset.app = "";
+  const sk = S.skipped;
+  $("skipped").hidden = !sk || Date.now() / 1000 - sk.at > 600;
+  if (sk) $("skipped").textContent = T(`An older file of ${sk.name} (${sk.version}) was found and not taken: ${sk.have} is kept. To use it, add it by hand.`,
+    `عُثر على ملف أقدم لتطبيق ${sk.name} (${sk.version}) ولم يؤخذ لأن المحفوظ ${sk.have}. لاستعماله أضفه بنفسك.`);
   // apps
   const SITE = "https://downloadal.pages.dev";
   if (!S.apps.length) {
     $("apps").innerHTML = `<div class="empty"><b>${T("No apps yet", "لا توجد تطبيقات بعد")}</b>${T(
       `Download an app's iPhone file (IPA) from <a href="${SITE}" target="_blank">${SITE.replace("https://", "")}</a>. Downloadal finds it in your Downloads folder and shows it here.`,
       `نزّل ملف التطبيق للآيفون (IPA) من <a href="${SITE}" target="_blank">${SITE.replace("https://", "")}</a>، فيجده Downloadal في مجلد التنزيلات ويعرضه هنا.`)}</div>`;
-  } else $("apps").innerHTML = S.apps.map(a => {
+  } else {
+    const row = a => {
     const r = mine.find(x => x.app === a.key);
     let status = "", cls = "";
-    if (r && r.attention) { status = errText(r.attention); cls = "bad"; }
+    const job = S.job, live = S.busy && job && job.renewal && job.app === a.key && !job.done && !job.error;
+    if (live) { status = T("Renewing: ", "جارٍ التجديد: ") + stepText(job.step); cls = "ok"; }
+    else if (r && r.attention) { status = errText(r.attention); cls = "bad"; }
     else if (r && r.left_s > 0 && r.left_s < 12 * 3600 && r.saved && S.settings.auto_renew !== false) {
       status = T("Stops within 12 hours and could not be renewed: connect your iPhone (same Wi-Fi or cable) and unlock it.",
                  "يتوقف خلال 12 ساعة ولم يُجدَّد: صِل الآيفون (بشبكة Wi-Fi نفسها أو بالكابل) وافتح قفله."); cls = "bad"; }
+    else if (r && r.waiting && r.left_s > 0) { status = T(`Works for ${days(r.left_s)}. Renewal waits for your iPhone: same Wi-Fi or cable, unlocked.`,
+      `يعمل لمدة ${days(r.left_s)}. التجديد ينتظر الجوال: شبكة Wi-Fi نفسها أو الكابل، وقفله مفتوح.`); cls = "warn"; }
     else if (r) { status = r.left_s > 0 ? T("Installed — works for ", "مثبّت — يعمل لمدة ") + days(r.left_s) + (r.saved && S.settings.auto_renew !== false ? T(`, renews every ${S.settings.renew_every_days} days`, `، ويتجدد كل ${dayWord(S.settings.renew_every_days)}`) : "")
                     : T("Expired — install again", "انتهى — ثبّته من جديد"); cls = r.left_s > 0 ? "ok" : "warn"; }
     else if (!S.installed.some(x => x.app === a.key)) { status = T("Ready to install", "جاهز للتثبيت"); }
     const pic = a.icon ? `<img src="/icon/${encodeURIComponent(a.key)}?v=${Math.round(a.added_at)}" alt="">` : `<div class="ph">${esc((a.name || "?").slice(0, 1).toUpperCase())}</div>`;
+    const ver = r && r.version ? r.version : r ? "" : a.version, up = r && r.update;
+    const later = up ? `<span class="st ok"> ${a.version && a.version !== ver ? T("New: v", "جديد: v") + esc(a.version) : T("New build", "بناء جديد")}</span>` : "";
     const isNew = Date.now() / 1000 - (a.added_at || 0) < 120;
-    return `<div class="app${isNew ? " new" : ""}">${pic}<div class="t"><div class="n">${esc(a.name)}</div>
-      <div class="a" dir="ltr" style="text-align:start">${esc(a.version ? "v" + a.version : "")}${a.version ? " · " : ""}${esc(a.key)}</div>${status ? `<div class="st ${cls}">${esc(status)}</div>` : ""}</div>
-      <button class="go" data-app="${esc(a.key)}" ${(!devs.length || S.busy) ? "disabled" : ""}>${r ? T("Reinstall", "أعد التثبيت") : T("Install", "ثبّت")}</button>
-      <button class="x" data-rm="${esc(a.key)}" title="${T("Remove from Downloadal (stops renewing it)", "احذفه من Downloadal (يتوقف تجديده)")}" ${S.busy ? "disabled" : ""}>✕</button></div>`;
-  }).join("");
+    return `<div class="app${isNew ? " new" : ""}" title="${a.folder ? esc(T("Later versions come from: ", "تؤخذ نسخه الجديدة من: ") + a.folder) : ""}">${pic}<div class="t"><div class="n">${esc(a.name)}</div>
+      <div class="a" dir="ltr" style="text-align:start">${esc(ver ? "v" + ver : "")}${ver && !later ? " · " : ""}${later || esc(a.key)}</div>${status ? `<div class="st ${cls}">${esc(status)}</div>` : ""}</div>
+      <button class="go${up ? " upd" : ""}" data-app="${esc(a.key)}" ${(!devs.length || S.busy) ? "disabled" : ""}>${up ? T("Update now", "حدّث الآن") : r ? T("Reinstall", "أعد التثبيت") : T("Install", "ثبّت")}</button>
+      <button class="x" data-rm="${esc(a.key)}" data-udid="${r ? esc(r.udid) : ""}" title="${r ? T("Stop renewing it: its file stays here, and you delete the app from the iPhone yourself", "أوقف تجديده: يبقى ملفه هنا، وتحذف التطبيق من الجوال بنفسك")
+        : T("Remove from Downloadal", "احذفه من Downloadal")}" ${S.busy ? "disabled" : ""}>✕</button></div>`;
+    };
+    const on = S.apps.filter(a => mine.some(x => x.app === a.key)), off = S.apps.filter(a => !on.includes(a));
+    $("apps").innerHTML = on.map(row).join("") + (on.length && off.length ? `<div class="sec">${T("Not installed", "غير مثبّتة")}</div>` : "") + off.map(row).join("");
+  }
+  const saved = S.installed.some(r => r.saved);
+  $("planrow").hidden = !saved;
+  const waits = S.installed.some(r => r.waiting);
+  $("plan").textContent = waits ? T("Next renewal: as soon as your iPhone is found", "التجديد القادم: فور ظهور الجوال")
+    : S.next_renewal ? T("Next renewal: ", "التجديد القادم: ") + when(S.next_renewal) : "";
+  $("renew").disabled = S.busy;
+  $("notes").hidden = !!mine.length;                     // the first-time help, until an app is installed
   document.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => {
     // A second press within 4 seconds removes (a dialog would take the focus and hide the flyout).
-    if (armed === b.dataset.rm) { armed = ""; api("remove", { app: b.dataset.rm }); return; }
-    armed = b.dataset.rm; b.textContent = T("Remove?", "احذف؟"); b.style.color = "var(--red)";
+    if (armed === b.dataset.rm) { armed = ""; api(b.dataset.udid ? "forget" : "remove", { app: b.dataset.rm, udid: b.dataset.udid }); return; }
+    armed = b.dataset.rm; render();
     setTimeout(() => { if (armed === b.dataset.rm) { armed = ""; render(); } }, 4000);
   });
-  if (armed) { const b = document.querySelector(`[data-rm="${CSS.escape(armed)}"]`); if (b) { b.textContent = T("Remove?", "احذف؟"); b.style.color = "var(--red)"; } }
-  $("adderr").hidden = !addError; $("adderr").textContent = addError ? T("Not an iPhone app: ", "ليس تطبيق آيفون: ") + addError : "";
+  if (armed) { const b = document.querySelector(`[data-rm="${CSS.escape(armed)}"]`); if (b) { b.textContent = b.dataset.udid ? T("Stop?", "أوقف؟") : T("Remove?", "احذف؟"); b.style.color = "var(--red)"; } }
+  $("adderr").hidden = !addError; $("adderr").textContent = !addError ? "" : ["checksum", "copy"].includes(addError) ? errText(addError) : T("Not an iPhone app: ", "ليس تطبيق آيفون: ") + addError;
   document.querySelectorAll("[data-app]").forEach(b => b.onclick = () => install(b.dataset.app));
   sheet();
+  fit();
+}
+
+function fit() {
+  // The window is as tall as its content, up to the program's limit; past it the list scrolls. A Mac window keeps the user's size.
+  if (MAC) return;
+  const list = $("apps"), box = list.getBoundingClientRect(), last = list.lastElementChild;
+  const content = last ? last.getBoundingClientRect().bottom - box.top + list.scrollTop + 8 : 0;
+  let h = innerHeight - box.height + content;
+  if (!$("sheet").hidden) h = Math.max(h, $("panel").scrollHeight / .88 + 2);
+  h = Math.ceil(h);
+  // Compared with the window itself, so a request that was lost is sent again.
+  if (Math.abs(h - innerHeight) < 2 || Math.abs(h - fitted) < 2 && Date.now() - fittedAt < 5000) return;
+  fitted = h; fittedAt = Date.now();
+  fetch("/api/window/height", { method: "POST", headers: { "Content-Type": "application/json", "x-dl": SECRET }, body: JSON.stringify({ height: h }) }).catch(() => {});
 }
 
 let lastAsk = "";
 function sheet() {
   const job = S.job, phase = S.phase;
-  const active = phase || (job && (!job.done && !job.error || job.started > (Date.now() / 1000 - 600)));
-  const show = !!phase || (job && !job.closed && !window.closedJob?.[job.started]);
+  // A renewal works by itself: its row shows it, and nothing covers the window.
+  const top = phase || (job && !job.renewal ? job : null);
+  const show = top && !window.closedJob?.[top.started];
   if (!show) { $("sheet").hidden = true; lastAsk = ""; return; }
   $("sheet").hidden = false;
   const cur = phase || job;
@@ -211,7 +286,7 @@ function sheet() {
     html += `<div class="st ok">${T("Installed. Open it on the iPhone; the first time, trust your account in Settings › General › VPN & Device Management.",
       "تم التثبيت. افتحه على الجوال، وأول مرة وثّق حسابك من الإعدادات › عام › إدارة VPN والجهاز.")}</div><div class="btns"><button class="go" id="close">${T("Done", "تم")}</button></div>`;
   } else if (cur.error) {
-    html += `<div class="err">${esc(errText(cur.error))}</div><div class="btns"><button class="go" id="close">${T("Close", "إغلاق")}</button></div>`;
+    html += `<div class="err">${errHtml(cur.error)}</div><div class="btns"><button class="go" id="close">${T("Close", "إغلاق")}</button></div>`;
   } else {
     html += `<div class="btns"><button class="ghost" id="stop">${T("Cancel", "إلغاء")}</button></div>`;
   }
@@ -221,21 +296,23 @@ function sheet() {
   on("send2", () => api("answer", { code: $("code").value }));
   on("todev", () => api("answer", { devices: true }));
   on("stop", () => api("cancel", {}));
-  on("close", () => { window.closedJob = { ...(window.closedJob || {}), [job ? job.started : 0]: true }; lastAsk = ""; $("sheet").hidden = true; });
+  on("close", () => { window.closedJob = { ...(window.closedJob || {}), [cur.started]: true }; lastAsk = ""; $("sheet").hidden = true; });
   document.querySelectorAll("[data-sms]").forEach(b => b.onclick = () => api("answer", { sms: Number(b.dataset.sms) }));
   const first = $("pw") || $("code"); if (first) { first.focus(); first.onkeydown = e => { if (e.key === "Enter") ($("send") || $("send2")).click(); }; }
 }
 
-async function install(app) {
+async function install(app, paid) {
   const apple = $("apple").value.trim();
   if (!apple.includes("@")) { $("apple").focus(); return; }
-  window.closedJob = {};
-  await api("install", { app, udid: selected, apple_id: apple, remember: $("remember").checked });
+  full = null;
+  const r = await api("install", { app, udid: selected, apple_id: apple, remember: $("remember").checked, paid: !!paid });
+  if (r.error === "full") { full = { app, udid: selected }; render(); }
 }
 
 $("device").onchange = e => { selected = e.target.value; localStorage.setItem("udid", selected); render(); };
 $("apple").oninput = () => { typing = true; };
-$("reload").onclick = () => api("devices", {});
+$("reload").onclick = () => api("search", {});
+$("renew").onclick = () => api("renew", {});
 $("signout").onclick = () => api("sign-out", {});
 $("addfile").onclick = async () => { addError = ""; const r = await api("add-file", {}); addError = r.error || ""; render(); setTimeout(() => { addError = ""; render(); }, 8000); };
 $("opendl").onclick = () => api("open-downloads", {});
