@@ -10,9 +10,10 @@ import secrets
 import subprocess
 import sys
 import threading
+import webbrowser
 
 from .lang import ui_language
-from .paths import STATIC, VERSION
+from .paths import STATIC, VERSION, support
 
 
 def build_app(manager, window=None, secret: str | None = None, background=None):
@@ -106,6 +107,11 @@ def build_app(manager, window=None, secret: str | None = None, background=None):
                 os.startfile(str(manager.library.watch))   # noqa: S606 - the user's own Downloads folder
         except OSError:
             pass
+        return view()
+
+    @app.post("/api/support")
+    def open_support():
+        webbrowser.open(support(lang))
         return view()
 
     @app.post("/api/sign-out")

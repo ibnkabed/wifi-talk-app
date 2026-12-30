@@ -273,6 +273,9 @@ final class WiFiTalkUITests: XCTestCase {
         button("settings").tap()
         XCTAssertTrue(app.staticTexts["About"].waitForExistence(timeout: 5) || app.otherElements["About"].exists)
         XCTAssertFalse(app.staticTexts["Built-in AI"].exists, "this version has no AI section")
+        let support = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Support'")).firstMatch
+        for _ in 0..<6 where !support.exists { app.swipeUp() }
+        XCTAssertTrue(support.exists, "the support row")
         Thread.sleep(forTimeInterval: 2)
     }
 }

@@ -306,6 +306,10 @@ fun SettingsScreen(model: AppModel, close: () -> Unit) {
             Text("The microphone key makes the phone the computer's microphone (it needs the free VB-CABLE driver there, or BlackHole on a Mac). The headphones key plays the computer's sound on the phone.",
                 color = KeyText.copy(alpha = 0.7f), fontSize = 12.sp)
         }
+        Section("Support") {
+            val page = LocalContext.current
+            TextButton({ Support.open(page) }) { Text("Report a problem or ask a question") }
+        }
         Section("About") {
             Text("WiFi Talk turns your phone into your Windows or Mac computer's keyboard, trackpad, microphone and speaker, over your Wi-Fi.", color = Color.White)
             val ctx = LocalContext.current

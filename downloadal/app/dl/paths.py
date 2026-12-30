@@ -12,7 +12,14 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Downloadal"
-VERSION = "1.3.1"
+VERSION = "1.3.2"
+
+
+def support(lang: str) -> str:
+    """The support page, told which app, version, system and language it is opened from. Nothing else is sent."""
+    system = "mac" if sys.platform == "darwin" else "windows"
+    return f"https://ibnkabed-support.pages.dev/?app=downloadal&v={VERSION}&os={system}&lang={lang}"
+
 APP_ID = "IbnKabed.Downloadal"
 SERVICE = "Downloadal"          # the name dlcore keeps its sign-in data under, in Windows Credential Manager
 

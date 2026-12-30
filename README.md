@@ -108,6 +108,10 @@ The phone first sends `{"hello":{"pin":"123456"}}` (or a saved token), then acti
 
 The companion answers a correct hello with `{"welcome":{"token":"...","name":"...","mic":true}}`; a Mac adds `"os":"mac"`.
 
+## Support
+
+A problem or a question? Write on the [support page](https://ibnkabed-support.pages.dev/?app=wifi-talk&lang=en), or choose Support in the app.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

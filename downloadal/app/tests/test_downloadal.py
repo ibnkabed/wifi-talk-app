@@ -633,3 +633,14 @@ def test_the_page_can_ask_for_its_height(monkeypatch):
     client.post("/api/window/height", json={"height": 512}, headers={"x-dl": "s"})
     client.post("/api/window/height", json={"height": "x"}, headers={"x-dl": "s"})
     assert asked == [512]
+
+
+def test_support_opens_the_page_in_the_browser(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    opened = []
+    monkeypatch.setattr(server.webbrowser, "open", opened.append)
+    client = TestClient(server.build_app(manager.Manager(), secret="k"))
+    assert client.post("/api/support", json={}).status_code == 403 and not opened
+    assert client.post("/api/support", headers={"x-dl": "k"}, json={}).status_code == 200
+    assert opened and opened[0].startswith(f"https://ibnkabed-support.pages.dev/?app=downloadal&v={server.VERSION}&os=")

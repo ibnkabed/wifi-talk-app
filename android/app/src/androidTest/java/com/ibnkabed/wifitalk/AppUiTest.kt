@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -230,6 +231,9 @@ class AppUiTest {
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("About")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(rule.onAllNodes(hasText("Built-in AI")).fetchSemanticsNodes().isEmpty())
         shot("en-10-settings")
+        rule.onNode(hasText("Report a problem or ask a question")).performScrollTo()
+        assertTrue(Support.url, Support.url.startsWith("https://ibnkabed-support.pages.dev/?app=wifi-talk&v=${BuildConfig.VERSION_NAME}&os=android&lang=en"))
+        shot("en-11-settings-support")
         tap("done")
     }
 
