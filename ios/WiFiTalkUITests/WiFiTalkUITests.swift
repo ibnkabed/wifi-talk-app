@@ -271,11 +271,15 @@ final class WiFiTalkUITests: XCTestCase {
     func test12_SettingsShowNoAI() {
         step("settings")
         button("settings").tap()
-        XCTAssertTrue(app.staticTexts["About"].waitForExistence(timeout: 5) || app.otherElements["About"].exists)
+        XCTAssertTrue(app.staticTexts["Connection"].waitForExistence(timeout: 5) || app.navigationBars.firstMatch.waitForExistence(timeout: 5), "the settings open")
         XCTAssertFalse(app.staticTexts["Built-in AI"].exists, "this version has no AI section")
         let support = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Support'")).firstMatch
         for _ in 0..<6 where !support.exists { app.swipeUp() }
         XCTAssertTrue(support.exists, "the support row")
+        // "About" is the last section, below the support row: a short screen shows it after a swipe.
+        let about = app.staticTexts["About"], header = app.otherElements["About"]
+        for _ in 0..<6 where !about.exists && !header.exists { app.swipeUp() }
+        XCTAssertTrue(about.exists || header.exists, "the About section")
         Thread.sleep(forTimeInterval: 2)
     }
 }
