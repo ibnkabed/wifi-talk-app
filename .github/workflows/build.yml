@@ -1,12 +1,9 @@
-# WiFi Talk (no AI model): builds the unsigned iPhone IPA (installed with Downloadal) the Windows companion WiFiTalk.exe
-# and the Mac companion WiFiTalk-Mac.dmg. A pushed tag v* attaches all three to a GitHub Release.
+# WiFi Talk (no AI model): builds the unsigned iPhone IPA (installed with Downloadal) and the Windows companion
+# WiFiTalk.exe; mac.yml builds the Mac companion. Started by hand; the built files are attached when the Release is made.
 name: Build WiFi Talk
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "v*"
 
 permissions:
   contents: read
@@ -37,29 +34,6 @@ jobs:
         with:
           name: WiFiTalk-Windows
           path: windows/WiFiTalk.exe
-          if-no-files-found: error
-          retention-days: 14
-
-  mac-companion:
-    name: Build the Mac companion
-    if: startsWith(github.ref, 'refs/tags/v')   # on request it is built by mac.yml
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Build and package WiFiTalk-Mac.dmg
-        run: bash mac/build.sh dmg
-
-      - name: Check the version inside the app
-        run: python3 ci/version_guard.py verify "mac/dist/WiFi Talk.app/Contents/Info.plist" Mac
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: WiFiTalk-Mac
-          path: |
-            mac/dist/WiFiTalk-Mac.dmg
-            mac/dist/WiFiTalk-Mac.dmg.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -116,32 +90,3 @@ jobs:
             artifact/WiFiTalk-unsigned.ipa.sha256
           if-no-files-found: error
           retention-days: 14
-
-  release:
-    name: Attach the app and the companion to the release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows-companion, mac-companion, iphone-app]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-
-      - name: Check the tag against the versions and the last Release
-        run: python3 ci/version_guard.py release "${{ github.ref_name }}"
-
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifact
-          merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          overwrite_files: false      # a published file is never replaced
-          files: |
-            artifact/WiFiTalk-unsigned.ipa
-            artifact/WiFiTalk-unsigned.ipa.sha256
-            artifact/WiFiTalk.exe
-            artifact/WiFiTalk-Mac.dmg
-            artifact/WiFiTalk-Mac.dmg.sha256
