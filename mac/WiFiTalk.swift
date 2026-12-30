@@ -129,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Open at Login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
         add("Unpair All Phones (New PIN)…", #selector(unpair))
         menu.addItem(.separator())
+        add("Support", #selector(openSupport))
         add("Close WiFi Talk", #selector(close))   // closes at once, with no question
     }
 
@@ -138,6 +139,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         info?.center()
         NSApp.activate(ignoringOtherApps: true)
         info?.makeKeyAndOrderFront(nil)
+    }
+
+    /// The support page in the browser, told which app and version it is opened from. Nothing else is sent.
+    @objc private func openSupport() {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        NSWorkspace.shared.open(URL(string: "https://ibnkabed-support.pages.dev/?app=wifi-talk&v=\(v)&os=mac&lang=en")!)
     }
 
     @objc private func toggleLogin() {

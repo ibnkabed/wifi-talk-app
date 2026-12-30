@@ -35,8 +35,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("WiFi Talk")]
 [assembly: AssemblyCompany("IbnKabed")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 IbnKabed")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 
 namespace WiFiTalk
 {
@@ -170,7 +170,16 @@ namespace WiFiTalk
                 { store.Reset(); server.DropAll(); Refresh(); ShowInfo(); }
             });
             m.Items.Add(new ToolStripSeparator());
+            m.Items.Add("Support", null, (s, e) => OpenSupport());
             m.Items.Add("Close WiFi Talk", null, (s, e) => Quit());   // Closes at once, with no confirmation box (owner 2026-12-16, windows-dev.md)
+        }
+
+        /// <summary>The support page in the browser, told which app and version it is opened from. Nothing else is sent.</summary>
+        static void OpenSupport()
+        {
+            var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+            var url = "https://ibnkabed-support.pages.dev/?app=wifi-talk&v=" + v.ToString(3) + "&os=windows&lang=en";
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { }
         }
 
         static bool Ask(string text)
