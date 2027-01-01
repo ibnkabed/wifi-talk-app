@@ -4,7 +4,7 @@
 
 [![Watch the WiFi Talk demo](docs/demo.gif)](https://youtu.be/h5PTBmKwreI)
 
-**[Watch the full video on YouTube](https://youtu.be/h5PTBmKwreI)**.
+**[Try it on its page](https://wifi-talk.pages.dev)** · **[Watch the full video on YouTube](https://youtu.be/h5PTBmKwreI)**
 
 <p align="center">
   <a href="https://github.com/ibnkabed/wifi-talk-app/releases/latest/download/WiFiTalk.exe"><img src="https://img.shields.io/badge/Windows-download%20WiFiTalk.exe-1E7BF5?style=for-the-badge" alt="Download the Windows companion"></a>

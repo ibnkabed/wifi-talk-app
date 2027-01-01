@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WiFi Talk: your phone is the computer's keyboard</title>
+<meta name="description" content="Type, move the pointer, talk and listen on your Windows or Mac computer from your iPhone or Android phone, over your own Wi-Fi. Free, with no account and no cloud. اكتب وحرّك المؤشر وتحدّث واستمع على كمبيوتر Windows أو Mac من جوالك عبر شبكتك، مجانًا وبلا حساب.">
+<meta name="theme-color" content="#2cc9dc">
+<link rel="canonical" href="https://wifi-talk.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wifi-talk.pages.dev/">
+<meta property="og:title" content="WiFi Talk: your phone is the computer's keyboard">
+<meta property="og:description" content="Keyboard, trackpad, microphone and speaker for Windows and Mac, from an iPhone or Android phone. Free, no account, no cloud.">
+<meta property="og:image" content="https://wifi-talk.pages.dev/img/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<style>
+@font-face { font-family: Rubik; font-weight: 300 900; font-display: swap; src: url(fonts/rubik-latin.woff2) format('woff2'); }
+@font-face { font-family: Rubik; font-weight: 300 900; font-display: swap; src: url(fonts/rubik-arabic.woff2) format('woff2'); unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC; }
+:root { --sea: #2cc9dc; --pale: #d3f5f8; --ink: #05252c; --soft: #3c5a61; --key: #ffe04a; --app: #070b14; --side: max(5vw, 20px); color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; font: 400 18px/1.62 Rubik, "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #fff; overflow-x: clip; }
+html[lang=ar] .en, html[lang=en] .ar { display: none !important; }
+h1, h2, h3, p, ol, ul, figure { margin: 0; text-wrap: pretty; }
+h1, h2, h3 { text-wrap: balance; }
+h1 { font-size: clamp(37px, 4.3vw, 62px); font-weight: 700; line-height: 1.07; letter-spacing: -.025em; }
+h2 { font-size: clamp(29px, 3.3vw, 46px); font-weight: 700; line-height: 1.14; letter-spacing: -.018em; max-width: 17em; }
+h3 { font-size: 21px; font-weight: 600; line-height: 1.35; }
+html[lang=ar] h1 { line-height: 1.3; letter-spacing: 0; } html[lang=ar] h2 { line-height: 1.4; letter-spacing: 0; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 8px; }
+.in { max-width: 1240px; margin: 0 auto; }
+.band { padding: clamp(60px, 7.5vw, 112px) var(--side); }
+.lead { font-size: 19.5px; max-width: 33em; margin-top: 16px; }
+.tiny { font-size: 15.5px; }
+
+/* The top is a desk: a phone that really types into the computer beside it, and moves its pointer. */
+.desk { background: var(--sea); padding: 20px var(--side) 0; overflow: clip; }
+nav { display: flex; align-items: center; gap: 10px; }
+nav img { width: 42px; height: 42px; border-radius: 11px; } nav b { flex: 1; font-size: 21px; font-weight: 700; }
+nav a, nav button { font: 500 15.5px/1.4 Rubik, sans-serif; color: var(--ink); background: #ffffff59; border: 0; border-radius: 10px; min-height: 44px; padding: 0 15px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; cursor: pointer; white-space: nowrap; }
+nav a:hover, nav button:hover { background: #fff; }
+nav svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: clamp(28px, 4vw, 64px); align-items: center; padding: clamp(28px, 4vw, 56px) 0 0; }
+.words { padding-bottom: clamp(30px, 5vw, 76px); }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 28px 0 14px; }
+/* A button is a key of the keyboard, and goes down when pressed. */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 8px 24px; border-radius: 12px; font-weight: 600; text-decoration: none; background: var(--key); color: var(--ink); box-shadow: 0 5px 0 #b89a10; transition: transform .08s, box-shadow .08s; }
+.btn:hover { background: #ffe978; } .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #b89a10; }
+.btn.white { background: #fff; box-shadow: 0 5px 0 #0e8796; } .btn.white:hover { background: var(--pale); } .btn.white:active { box-shadow: 0 1px 0 #0e8796; }
+
+.play { position: relative; direction: ltr; padding-bottom: clamp(56px, 6vw, 84px); }
+.screen { position: relative; width: 84%; aspect-ratio: 16 / 10.4; background: var(--wall, #f6784c); border: 12px solid #0b1216; border-radius: 16px; overflow: hidden; transition: background .25s; }
+.stand { width: 84%; } .stand::before { content: ""; display: block; width: 20%; height: 38px; margin: 0 auto; background: linear-gradient(#0a7886, #11909f); } .stand::after { content: ""; display: block; width: 38%; height: 10px; margin: 0 auto; background: #0b1216; border-radius: 8px 8px 0 0; }
+.note { position: absolute; left: 7%; top: 11%; width: 62%; height: 62%; background: #fff; border-radius: 9px; box-shadow: 0 18px 34px -14px #05252c99; display: flex; flex-direction: column; overflow: hidden; }
+.note header { height: 32px; flex: none; background: #e8eef0; display: flex; align-items: center; padding: 0 12px; font-size: 13.5px; font-weight: 500; }
+.note p { flex: 1; padding: 14px 16px; font-size: clamp(16px, 1.75vw, 24px); line-height: 1.4; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; text-align: start; }
+.note p::after { content: ""; display: inline-block; width: 2px; height: 1.1em; vertical-align: -.18em; background: var(--ink); animation: blink 1.1s steps(2) infinite; margin-inline-start: 1px; }
+@keyframes blink { 50% { opacity: 0; } }
+.walls { position: absolute; left: 7%; bottom: 6%; display: flex; gap: 10px; } .walls i { width: clamp(26px, 3vw, 38px); aspect-ratio: 1; border-radius: 9px; border: 3px solid #fff; background: var(--c); transition: transform .12s; } .walls i.on { transform: scale(1.18); }
+.arrow { position: absolute; left: 0; top: 0; width: 27px; height: 34px; filter: drop-shadow(0 2px 2px #0007); } .arrow.down { scale: .8; }
+.phone { position: absolute; right: 0; bottom: -46px; width: 36%; min-width: 236px; background: var(--app); border: 7px solid #000; outline: 2px solid #48616a; border-radius: 36px; padding: 16px 11px 60px; color: #fff; box-shadow: -18px 24px 50px -16px #05252cb3; }
+.phone header { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; padding: 0 4px 9px; } .phone header img { width: 21px; height: 21px; border-radius: 6px; } .phone header i { margin-inline-start: auto; width: 9px; height: 9px; border-radius: 50%; background: #35d66b; }
+.phone textarea { display: block; width: 100%; height: 82px; resize: none; font: 400 16px/1.4 Rubik, sans-serif; color: #fff; background: #0e1524; border: 1.5px solid #2cc9dc; border-radius: 11px; padding: 9px 11px; caret-color: #2cc9dc; } .phone textarea::placeholder { color: #9fb2c4; }
+.keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; } .keys button { font: 500 14px/1 Rubik, sans-serif; min-height: 44px; padding: 0; color: #fff; background: #172134; border: 1px solid #2a3852; border-radius: 9px; cursor: pointer; } .keys button:hover { background: #22304b; } .keys button:active { background: #2cc9dc; color: #05252c; }
+.pad { height: clamp(140px, 13.5vw, 186px); display: grid; place-items: center; text-align: center; padding: 12px; background: #0e1524; border: 1px solid #2a3852; border-radius: 13px; font-size: 14px; line-height: 1.45; color: #b6c5d4; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; } .pad:active { cursor: grabbing; border-color: #2cc9dc; }
+
+.can { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(26px, 4vw, 60px); margin-top: clamp(36px, 4.5vw, 60px); }
+.can figure { background: var(--pale); border-radius: 22px; height: clamp(330px, 32vw, 430px); overflow: hidden; display: flex; justify-content: center; align-items: flex-start; padding-top: 34px; }
+.can img { width: min(64%, 250px); border: 6px solid #000; border-radius: 30px; flex: none; }
+.can h3 { margin-top: 22px; } .can p { color: var(--soft); margin-top: 6px; }
+.more { list-style: none; padding: 0; margin: clamp(44px, 5vw, 68px) 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px clamp(20px, 3vw, 44px); } .more b { display: block; font-weight: 600; } .more span { color: var(--soft); font-size: 16.5px; }
+.pair { background: var(--key); } .pair .in { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(36px, 7vw, 110px); align-items: center; }
+.pair ol { list-style: none; counter-reset: n; padding: 0; margin-top: 30px; } .pair li { counter-increment: n; display: grid; grid-template-columns: 48px 1fr; gap: 18px; padding: 13px 0; align-items: start; } .pair li::before { content: counter(n); display: grid; place-items: center; height: 46px; border-radius: 11px; background: #fff; box-shadow: 0 5px 0 #b89a10; font-weight: 700; font-size: 20px; }
+.card { direction: ltr; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 50px -28px #05252c99; text-align: center; padding-bottom: 32px; } .card header { background: var(--ink); color: #fff; display: flex; align-items: center; gap: 9px; padding: 10px 14px; font-size: 15px; font-weight: 500; } .card header img { width: 22px; border-radius: 6px; } .card p { margin-top: 26px; color: var(--soft); } .card strong { display: block; font-weight: 600; font-size: clamp(25px, 2.6vw, 34px); line-height: 1.3; } .card .pin { font-size: clamp(40px, 5vw, 66px); font-weight: 700; letter-spacing: .07em; line-height: 1.1; }
+.home { background: var(--ink); color: #fff; } .home .in { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(32px, 6vw, 90px); } .home .lead, .home li span { color: #bfdce1; } .home ul { list-style: none; padding: 0; } .home li { padding: 17px 0; border-bottom: 1.5px solid #ffffff2b; } .home li:first-child { padding-top: 4px; } .home li:last-child { border: 0; } .home li b { display: block; font-weight: 600; } .home :focus-visible { outline-color: var(--key); }
+.get { background: var(--sea); } .get h3.part { font-size: 24px; margin-top: 44px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 18px; } .two > div { background: #fff; border-radius: 18px; padding: clamp(22px, 2.6vw, 34px); display: flex; flex-direction: column; align-items: flex-start; } .get h4 { margin: 0; font-size: 21px; font-weight: 600; } .get ol { margin: 10px 0 24px; padding-inline-start: 22px; color: var(--soft); } .get li { padding: 4px 0; } .get .btn { margin-top: auto; } .get .tiny { margin-top: 28px; max-width: 52em; }
+footer { padding: 34px var(--side) 46px; color: var(--soft); font-size: 15.5px; } footer p + p { margin-top: 6px; }
+@media (max-width: 1020px) { .hero, .pair .in, .home .in { grid-template-columns: 1fr; } .words { padding-bottom: 0; } .more { grid-template-columns: 1fr 1fr; } .play { max-width: 760px; } .pad { height: 186px; } }
+@media (max-width: 680px) {
+  nav a.git, nav a.help span { display: none; } nav a.help { padding: 0 13px; } .cta .btn { flex: 1 1 100%; }
+  .play { padding-bottom: 0; } .screen, .stand { width: 100%; } .screen { border-width: 9px; } .note { width: 74%; } .stand::before { height: 20px; } .stand::after { display: none; }
+  .phone { position: relative; width: 100%; max-width: 330px; margin: -4px auto -40px; bottom: auto; } .phone textarea { height: 62px; } .pad { height: 150px; }
+  .can, .two { grid-template-columns: 1fr; } .can figure { height: 340px; } .more { grid-template-columns: 1fr; gap: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .note p::after { animation: none; } .btn, .screen, .walls i { transition: none; } }
+</style>
+<script>
+(function () {
+  var asked = new URLSearchParams(location.search).get("lang"), kept = null;
+  try { kept = localStorage.getItem("lang"); } catch (e) {}
+  var lang = asked === "ar" || asked === "en" ? asked : kept === "ar" ? "ar" : "en";          // English until the visitor presses «العربية»
+  window.say = function (to, keep) { document.documentElement.lang = to; document.documentElement.dir = to === "ar" ? "rtl" : "ltr"; if (keep) try { localStorage.setItem("lang", to); } catch (e) {} if (window.tell) tell(); };
+  say(lang);
+})();
+</script>
+</head>
+<body>
+<header class="desk"><div class="in">
+  <nav>
+    <img src="img/icon.png" alt="" width="42" height="42"><b>WiFi Talk</b>
+    <a class="git" href="https://github.com/ibnkabed/wifi-talk-app">GitHub</a>
+    <a class="help en" href="https://ibnkabed-support.pages.dev/?app=wifi-talk&amp;lang=en" target="_blank" rel="noopener" aria-label="Support"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z"/><path d="M9 10h8M9 14h5"/></svg><span>Support</span></a>
+    <a class="help ar" href="https://ibnkabed-support.pages.dev/?app=wifi-talk&amp;lang=ar" target="_blank" rel="noopener" aria-label="الدعم الفني"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z"/><path d="M9 10h8M9 14h5"/></svg><span>الدعم الفني</span></a>
+    <button class="en" type="button" onclick="say('ar', 1)" lang="ar">العربية</button><button class="ar" type="button" onclick="say('en', 1)" lang="en">English</button>
+  </nav>
+  <div class="hero">
+    <div class="words">
+      <h1><span class="en">Your phone is the computer's keyboard</span><span class="ar">جوالك لوحة مفاتيح لكمبيوترك</span></h1>
+      <p class="lead en">And its trackpad, its microphone and its speaker, over your own Wi-Fi. Try it here: type on the phone, or slide your finger on its pad.</p>
+      <p class="lead ar">وهو أيضًا لوحة اللمس والميكروفون والسماعة، عبر شبكة Wi-Fi في بيتك. جرّبه هنا: اكتب في الجوال، أو حرّك إصبعك على لوحته.</p>
+      <div class="cta"><a class="btn" href="#computer"><span class="en">For your computer</span><span class="ar">نزّله للكمبيوتر</span></a><a class="btn white" href="#phone"><span class="en">For your phone</span><span class="ar">نزّله للجوال</span></a></div>
+      <p class="tiny en">Free and open source. Windows or Mac, with iPhone or Android.</p>
+      <p class="tiny ar">مجاني ومفتوح المصدر. يعمل مع Windows أو Mac، ومع iPhone أو Android.</p>
+    </div>
+    <div class="play">
+      <div class="screen" id="screen" aria-hidden="true">
+        <div class="note"><header><span class="en">Notes</span><span class="ar">ملاحظات</span></header><p id="out" dir="auto"></p></div>
+        <div class="walls" id="walls"><i style="--c:#f6784c"></i><i style="--c:#7a5cf0"></i><i style="--c:#1d9a67"></i></div>
+        <svg class="arrow" id="arrow" viewBox="0 0 27 34"><path d="M2 2v25l6.3-5.6 4 9.6 4.6-2-4-9.3H22z" fill="#fff" stroke="#05252c" stroke-width="2.4" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="stand" aria-hidden="true"></div>
+      <div class="phone">
+        <header><img src="img/icon.png" alt="">WiFi Talk<i></i></header>
+        <textarea id="box" dir="auto" maxlength="110" spellcheck="false" autocomplete="off" aria-label="Type on the phone"></textarea>
+        <div class="keys"><button type="button" data-k="-1,0" aria-label="Pointer left">←</button><button type="button" data-k="0,-1" aria-label="Pointer up">↑</button><button type="button" data-k="0,1" aria-label="Pointer down">↓</button><button type="button" data-k="1,0" aria-label="Pointer right">→</button></div>
+        <div class="pad" id="pad"><span class="en">Slide to move, tap to click.<br>Try a colour on the screen.</span><span class="ar" dir="rtl">حرّك إصبعك، واضغط للنقر.<br>جرّب لونًا على الشاشة.</span></div>
+      </div>
+    </div>
+  </div>
+</div></header>
+
+<main>
+<section class="band"><div class="in">
+  <h2><span class="en">Everything is on one screen of the phone</span><span class="ar">كل شيء في شاشة واحدة على جوالك</span></h2>
+  <div class="can">
+    <div><figure><img src="img/typing.webp" width="603" height="1311" loading="lazy" alt="WiFi Talk on iPhone while typing"></figure>
+      <h3><span class="en">Type in any language</span><span class="ar">اكتب بأي لغة</span></h3>
+      <p class="en">Each letter goes straight to the field that is open on the computer. Your phone's own keyboard does the typing.</p><p class="ar">يصل كل حرف مباشرة إلى الخانة المفتوحة على الكمبيوتر. وتكتب بلوحة مفاتيح جوالك نفسها.</p></div>
+    <div><figure><img src="img/mic.webp" width="603" height="1311" loading="lazy" alt="The microphone key turned on in WiFi Talk"></figure>
+      <h3><span class="en">Talk and listen</span><span class="ar">تحدّث واستمع</span></h3>
+      <p class="en">One key makes the phone the computer's microphone. Another plays the computer's sound on the phone or its headphones.</p><p class="ar">زر يجعل جوالك ميكروفون الكمبيوتر. وزر آخر يشغّل صوت الكمبيوتر في جوالك أو سماعته.</p></div>
+    <div><figure><img src="img/files.webp" width="603" height="1311" loading="lazy" alt="Sending and fetching files in WiFi Talk"></figure>
+      <h3><span class="en">Move files both ways</span><span class="ar">انقل الملفات في الاتجاهين</span></h3>
+      <p class="en">Send a file, a photo or a camera shot to the computer, and fetch what is in its WiFi Talk folder.</p><p class="ar">أرسل ملفًا أو صورة أو لقطة من الكاميرا إلى الكمبيوتر، وخذ ما تريد من مجلد WiFi Talk فيه.</p></div>
+  </div>
+  <ul class="more">
+    <li><b><span class="en">Trackpad</span><span class="ar">لوحة اللمس</span></b><span class="en">Two fingers scroll and right-click. A long press drags.</span><span class="ar">إصبعان للتمرير والنقر الأيمن، وضغطة طويلة للسحب.</span></li>
+    <li><b><span class="en">Clipboard</span><span class="ar">الحافظة</span></b><span class="en">Copy on one and paste on the other, either way.</span><span class="ar">انسخ من أحدهما والصق في الآخر.</span></li>
+    <li><b><span class="en">Saved texts</span><span class="ar">نصوص محفوظة</span></b><span class="en">What you write often is typed with one tap.</span><span class="ar">ما تكتبه كثيرًا يُكتب بضغطة واحدة.</span></li>
+    <li><b><span class="en">Restart and shut down</span><span class="ar">إعادة التشغيل والإغلاق</span></b><span class="en">From the sofa. It asks you first.</span><span class="ar">من مكانك، وبعد أن يسألك.</span></li>
+  </ul>
+</div></section>
+
+<section class="band pair"><div class="in">
+  <div><h2><span class="en">Connect them once</span><span class="ar">تربطهما مرة واحدة</span></h2>
+    <ol>
+      <li><div><h3><span class="en">Open WiFi Talk on the computer</span><span class="ar">افتح WiFi Talk على الكمبيوتر</span></h3><span class="en">It is a small companion that stays beside the clock.</span><span class="ar">وهو برنامج مرافق صغير يبقى بجانب الساعة.</span></div></li>
+      <li><div><h3><span class="en">Read its address and PIN</span><span class="ar">اقرأ العنوان والرمز</span></h3><span class="en">Click its icon to see them.</span><span class="ar">يظهران حين تضغط أيقونته.</span></div></li>
+      <li><div><h3><span class="en">Type them on the phone</span><span class="ar">اكتبهما في الجوال</span></h3><span class="en">Both must be on the same Wi-Fi. Next time they connect by themselves.</span><span class="ar">ويكون الجهازان على شبكة Wi-Fi نفسها. وبعدها يتصلان وحدهما.</span></div></li>
+    </ol></div>
+  <div><div class="card"><header><img src="img/icon.png" alt="">WiFi Talk</header>
+    <p><span class="en">Address</span><span class="ar">العنوان</span></p><strong>192.168.1.20</strong><p><span class="en">PIN</span><span class="ar">الرمز</span></p><strong class="pin">482 915</strong></div>
+    <p class="tiny en" style="margin-top:16px">An example. The same companion works with iPhone and Android.</p><p class="tiny ar" style="margin-top:16px">أرقام للمثال. والمرافق نفسه يعمل مع iPhone وAndroid.</p></div>
+</div></section>
+
+<section class="band home"><div class="in">
+  <div><h2><span class="en">It talks to your computer and to nobody else</span><span class="ar">يتصل بكمبيوترك أنت، ولا أحد غيره</span></h2>
+    <p class="lead en">There is no account, no cloud and no AI. What you type and say goes from the phone to your computer across your own network.</p><p class="lead ar">لا حساب ولا سحابة ولا ذكاء اصطناعي. ما تكتبه وتقوله ينتقل من جوالك إلى كمبيوترك عبر شبكتك.</p></div>
+  <ul>
+    <li><b><span class="en">Only from your local network</span><span class="ar">من شبكتك المحلية فقط</span></b><span class="en">The companion refuses connections from the internet.</span><span class="ar">يرفض المرافق أي اتصال من الإنترنت.</span></li>
+    <li><b><span class="en">The microphone is on only when you press it</span><span class="ar">الميكروفون يعمل حين تضغطه فقط</span></b><span class="en">Nothing is recorded or kept.</span><span class="ar">ولا يُسجَّل شيء ولا يُحفظ.</span></li>
+    <li><b><span class="en">You can unpair every phone at once</span><span class="ar">تلغي ربط كل الجوالات بضغطة</span></b><span class="en">After that a new PIN is needed. <a href="https://github.com/ibnkabed/wifi-talk-app/blob/main/PRIVACY.md">Privacy policy</a></span><span class="ar">وبعدها يلزم رمز جديد. <a href="https://github.com/ibnkabed/wifi-talk-app/blob/main/PRIVACY.md">سياسة الخصوصية</a></span></li>
+  </ul>
+</div></section>
+
+<section class="band get" id="get"><div class="in">
+  <h2><span class="en">You need two parts</span><span class="ar">تحتاج إلى جزأين</span></h2>
+  <h3 class="part" id="computer"><span class="en">First, the companion on your computer</span><span class="ar">أولًا: المرافق على كمبيوترك</span></h3>
+  <div class="two">
+    <div><h4>Windows</h4>
+      <ol class="en"><li>Open the file after it downloads. There is nothing to install.</li><li>If SmartScreen shows a message, choose More info, then Run anyway.</li><li>When Windows Firewall asks, allow private networks.</li></ol>
+      <ol class="ar"><li>افتح الملف بعد تنزيله، ولا يحتاج إلى تثبيت.</li><li>إن ظهرت رسالة SmartScreen فاضغط «مزيد من المعلومات» ثم «تشغيل على أي حال».</li><li>وحين يسأل جدار حماية Windows، اسمح بالشبكات الخاصة.</li></ol>
+      <a class="btn" href="https://github.com/ibnkabed/wifi-talk-app/releases/latest/download/WiFiTalk.exe"><span class="en">Download for Windows</span><span class="ar">تنزيل لنظام Windows</span></a></div>
+    <div><h4>Mac</h4>
+      <ol class="en"><li>Open it and drag WiFi Talk to Applications. It needs macOS 14.4 or later.</li><li>The first time, go to System Settings › Privacy &amp; Security and press Open Anyway.</li><li>Allow Accessibility when it asks, so it can type and move the pointer.</li></ol>
+      <ol class="ar"><li>افتحه واسحب WiFi Talk إلى «التطبيقات». ويحتاج إلى macOS 14.4 أو أحدث.</li><li>في المرة الأولى افتح إعدادات النظام ‹ الخصوصية والأمن، واضغط «فتح على أي حال».</li><li>اسمح له بـ«تسهيلات الاستخدام» حين يطلبها، ليكتب ويحرّك المؤشر.</li></ol>
+      <a class="btn" href="https://github.com/ibnkabed/wifi-talk-app/releases/latest/download/WiFiTalk-Mac.dmg"><span class="en">Download for Mac</span><span class="ar">تنزيل لنظام Mac</span></a></div>
+  </div>
+  <h3 class="part" id="phone"><span class="en">Then the app on your phone</span><span class="ar">ثانيًا: التطبيق على جوالك</span></h3>
+  <div class="two">
+    <div><h4>Android</h4>
+      <ol class="en"><li>Download the file on the phone and open it.</li><li>The first time, allow your browser to install apps.</li></ol>
+      <ol class="ar"><li>نزّل الملف من الجوال وافتحه.</li><li>في المرة الأولى اسمح للمتصفح بتثبيت التطبيقات.</li></ol>
+      <a class="btn" href="https://github.com/ibnkabed/wifi-talk-app/releases/latest/download/WiFiTalk.apk"><span class="en">Download for Android</span><span class="ar">تنزيل لأجهزة Android</span></a></div>
+    <div><h4>iPhone</h4>
+      <ol class="en"><li>Install <a href="https://downloadal.pages.dev">Downloadal</a> on your computer. It is free.</li><li>Download the iPhone file there, connect the iPhone by cable and press Install. It needs iOS 17 or later.</li></ol>
+      <ol class="ar"><li>ثبّت <a href="https://downloadal.pages.dev">Downloadal</a> على الكمبيوتر، وهو مجاني.</li><li>نزّل ملف iPhone على الكمبيوتر، ثم وصّل الجوال بالكيبل واضغط «تثبيت». ويحتاج إلى iOS 17 أو أحدث.</li></ol>
+      <a class="btn" href="https://github.com/ibnkabed/wifi-talk-app/releases/latest/download/WiFiTalk-unsigned.ipa"><span class="en">Download for iPhone</span><span class="ar">تنزيل لأجهزة iPhone</span></a></div>
+  </div>
+  <p class="tiny en">The microphone key also needs the free <a href="https://vb-audio.com/Cable/">VB-CABLE</a> driver on the computer; the rest works without it. The warnings appear because the app carries no paid signing certificate. Its source is open for anyone to read.</p>
+  <p class="tiny ar">يحتاج زر الميكروفون أيضًا إلى برنامج <a href="https://vb-audio.com/Cable/">VB-CABLE</a> المجاني على الكمبيوتر، ويعمل الباقي من دونه. وتظهر التحذيرات لأن التطبيق بلا شهادة توقيع مدفوعة، ومصدره مفتوح لمن أراد قراءته. وواجهة التطبيق بالإنجليزية.</p>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <p><a href="https://github.com/ibnkabed/wifi-talk-app"><span class="en">Source on GitHub</span><span class="ar">المصدر على GitHub</span></a> · <a href="https://youtu.be/h5PTBmKwreI"><span class="en">Watch the video</span><span class="ar">شاهد المقطع</span></a> · <a class="en" href="https://ibnkabed-support.pages.dev/?app=wifi-talk&amp;lang=en" target="_blank" rel="noopener">Support</a><a class="ar" href="https://ibnkabed-support.pages.dev/?app=wifi-talk&amp;lang=ar" target="_blank" rel="noopener">الدعم الفني</a> · <a href="https://ibnkabed.github.io"><span class="en">More apps</span><span class="ar">تطبيقات أخرى</span></a></p>
+  <p><span class="en">Free software under the <a href="https://github.com/ibnkabed/wifi-talk-app/blob/main/LICENSE">MIT license</a>.</span><span class="ar">برنامج حر <a href="https://github.com/ibnkabed/wifi-talk-app/blob/main/LICENSE">برخصة <bdi>MIT</bdi></a>.</span> <bdi dir="ltr">Copyright (c) 2026 IbnKabed</bdi></p>
+</div></footer>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, box = $("box"), out = $("out"), pad = $("pad"), screen = $("screen"), arrow = $("arrow"), walls = [].slice.call($("walls").children);
+  var still = matchMedia("(prefers-reduced-motion: reduce)").matches, x = .5, y = .8, touched = false, timer = 0;
+  var SAMPLE = { en: "Meeting at ten. Bring the blue folder.", ar: "الاجتماع الساعة العاشرة. أحضر الملف الأزرق." };
+  function copy() { out.textContent = box.value; }
+  function mine() { touched = true; clearTimeout(timer); }
+  /* Until the visitor touches the phone, it types a line by itself once. */
+  window.tell = function () {
+    var ar = document.documentElement.lang === "ar", line = SAMPLE[ar ? "ar" : "en"], n = 0;
+    box.placeholder = ar ? "اكتب هنا" : "Type here"; box.setAttribute("aria-label", ar ? "اكتب في الجوال" : "Type on the phone");
+    if (touched) return;
+    clearTimeout(timer);
+    if (still) { box.value = line; copy(); return; }
+    (function next() { box.value = line.slice(0, n); copy(); if (n++ < line.length) timer = setTimeout(next, 62); })();
+  };
+  box.addEventListener("focus", function () { if (!touched) { mine(); box.value = ""; copy(); } });
+  box.addEventListener("input", copy);
+  function place() { arrow.style.transform = "translate(" + x * screen.clientWidth + "px," + y * screen.clientHeight + "px)"; var over = under(); walls.forEach(function (w) { w.classList.toggle("on", w === over); }); }
+  function under() {
+    var s = screen.getBoundingClientRect(), px = s.left + screen.clientLeft + x * screen.clientWidth, py = s.top + screen.clientTop + y * screen.clientHeight;
+    return walls.filter(function (w) { var r = w.getBoundingClientRect(); return px > r.left - 5 && px < r.right + 5 && py > r.top - 5 && py < r.bottom + 5; })[0];
+  }
+  function move(dx, dy) { x = Math.max(0, Math.min(.97, x + dx / screen.clientWidth)); y = Math.max(0, Math.min(.95, y + dy / screen.clientHeight)); place(); }
+  function click() { var w = under(); arrow.classList.add("down"); setTimeout(function () { arrow.classList.remove("down"); }, 120); if (w) screen.style.setProperty("--wall", w.style.getPropertyValue("--c")); }
+  var from = null, far = 0;
+  pad.addEventListener("pointerdown", function (e) { from = [e.clientX, e.clientY]; far = 0; pad.setPointerCapture(e.pointerId); });
+  pad.addEventListener("pointermove", function (e) { if (!from) return; var dx = e.clientX - from[0], dy = e.clientY - from[1]; far += Math.abs(dx) + Math.abs(dy); from = [e.clientX, e.clientY]; move(dx * 1.9, dy * 1.9); });
+  pad.addEventListener("pointerup", function () { if (from && far < 6) click(); from = null; });
+  pad.addEventListener("pointercancel", function () { from = null; });
+  document.querySelectorAll("[data-k]").forEach(function (b) { var k = b.dataset.k.split(","); b.addEventListener("click", function () { move(k[0] * 24, k[1] * 24); }); });
+  addEventListener("resize", place); place(); tell();
+})();
+</script>
+</body>
+</html>
