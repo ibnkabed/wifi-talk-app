@@ -365,7 +365,7 @@ namespace WiFiTalk
             page.Controls.Add(new Label { AutoSize = true, Margin = new Padding(3, 12, 3, 4), Text = "No WiFi Talk on the phone yet? Point its camera at a code:" });
             page.Controls.Add(codes);
             Controls.Add(page);
-            Icon = Art.TrayIcon(false);
+            Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);   // the tray's white mark does not show on a light title bar
             FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
         }
 
