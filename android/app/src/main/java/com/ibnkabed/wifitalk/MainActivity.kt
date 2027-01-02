@@ -119,6 +119,9 @@ fun PairScreen(model: AppModel) {
         if (model.message.isNotEmpty()) Text(model.message, color = KeyText, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
         Text("Run WiFi Talk on the computer, Windows or Mac: its window shows the address and the PIN.", color = KeyText.copy(alpha = 0.6f),
             fontSize = 12.sp, modifier = Modifier.padding(top = 18.dp), textAlign = TextAlign.Center)
+        Text("Not on the computer yet? Open the link on it, or send it there:", color = KeyText.copy(alpha = 0.6f),
+            fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp), textAlign = TextAlign.Center)
+        ComputerAppRows()
     }
 }
 
@@ -305,6 +308,10 @@ fun SettingsScreen(model: AppModel, close: () -> Unit) {
             Row { Text("Computer sound", color = KeyText, modifier = Modifier.weight(1f)); Text(if (model.speakerOn) "On" else "Off", color = Color.White) }
             Text("The microphone key makes the phone the computer's microphone (it needs the free VB-CABLE driver there, or BlackHole on a Mac). The headphones key plays the computer's sound on the phone.",
                 color = KeyText.copy(alpha = 0.7f), fontSize = 12.sp)
+        }
+        Section("On your computer") {
+            ComputerAppRows()
+            Text("Open the link on the computer, or send it there with the share button.", color = KeyText.copy(alpha = 0.7f), fontSize = 12.sp)
         }
         Section("Support") {
             val page = LocalContext.current

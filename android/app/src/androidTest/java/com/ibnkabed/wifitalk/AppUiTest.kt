@@ -4,6 +4,7 @@ import android.Manifest
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -123,6 +124,8 @@ class AppUiTest {
 
     @Test fun test01_PairsWithTheComputer() {
         if (rule.onAllNodes(hasTestTag("connect")).fetchSemanticsNodes().isNotEmpty()) {
+            for (tag in listOf("get-windows", "get-mac")) rule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed()
+            rule.onNodeWithTag("address").performScrollTo()
             shot("en-01-pair")
             rule.onNodeWithTag("address").performTextInput("10.0.2.2")
             rule.onNodeWithTag("pin").performTextInput("123456")
@@ -186,6 +189,51 @@ class AppUiTest {
         waitForAction("a click") { it.optString("t") == "click" }
     }
 
+    private fun moved(): Pair<Double, Double> = actions().filter { it.optString("t") == "move" }
+        .let { all -> all.sumOf { it.optDouble("dx") } to all.sumOf { it.optDouble("dy") } }
+
+    /** A careful finger moves the pointer less than a fast one over the same distance, and a resting one hardly at all. */
+    @Test fun test06b_TheTrackpadIsSteady() {
+        connected(); reset()
+        fun stroke(millis: Long): Double {
+            reset()
+            rule.onNodeWithTag("trackpad").performTouchInput {
+                swipe(Offset(width * 0.3f, height * 0.5f), Offset(width * 0.6f, height * 0.5f), millis)
+            }
+            waitForAction("a mouse move") { it.optString("t") == "move" }
+            Thread.sleep(800)
+            val (dx, dy) = moved()
+            assertTrue("a level stroke stays level: $dx, $dy", kotlin.math.abs(dy) < 1.0)
+            return dx
+        }
+        val slow = stroke(3000); val fast = stroke(150)
+        assertTrue("fast $fast against slow $slow", fast > slow * 2 && slow > 0)
+        reset()
+        rule.onNodeWithTag("trackpad").performTouchInput {
+            down(center)
+            repeat(60) { i -> moveBy(Offset(if (i % 2 == 0) 1f else -1f, 0f), 16) }
+            up()
+        }
+        Thread.sleep(800)
+        val (dx, _) = moved()
+        assertTrue("a trembling finger stays in place: $dx", kotlin.math.abs(dx) < 1.0)
+    }
+
+    /** A tap, then the finger down again and sliding: the left button is held for the slide. */
+    @Test fun test06c_TapThenSlideDrags() {
+        connected(); reset()
+        rule.onNodeWithTag("trackpad").performTouchInput {
+            down(center); advanceEventTime(40); up()
+            advanceEventTime(100)
+            down(center)
+            repeat(20) { moveBy(Offset(12f, 0f), 16) }
+            up()
+        }
+        waitForAction("the button let go") { it.optString("t") == "up" }
+        val kinds = actions().map { it.optString("t") }
+        assertTrue("the order: $kinds", kinds.indexOf("click") < kinds.indexOf("down") && kinds.indexOf("down") < kinds.indexOf("move") && kinds.last() == "up")
+    }
+
     @Test fun test07_RestartAsksThenRestarts() {
         connected(); reset()
         tap("restart")
@@ -231,6 +279,9 @@ class AppUiTest {
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("About")).fetchSemanticsNodes().isNotEmpty() }
         assertTrue(rule.onAllNodes(hasText("Built-in AI")).fetchSemanticsNodes().isEmpty())
         shot("en-10-settings")
+        rule.onNodeWithTag("get-mac").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("get-windows").assertIsDisplayed()
+        shot("en-10b-settings-computer")
         rule.onNode(hasText("Report a problem or ask a question")).performScrollTo()
         assertTrue(Support.url, Support.url.startsWith("https://ibnkabed-support.pages.dev/?app=wifi-talk&v=${BuildConfig.VERSION_NAME}&os=android&lang=en"))
         shot("en-11-settings-support")

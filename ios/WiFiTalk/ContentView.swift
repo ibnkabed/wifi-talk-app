@@ -85,6 +85,14 @@ private struct PairView: View {
                 if !model.message.isEmpty {
                     Text(model.message).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
+                if focusedField == nil {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("The computer needs WiFi Talk too. Open the link on it, or send it there:")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        ComputerAppRows()
+                    }
+                }
                 Spacer()
             }
             .padding(24)
@@ -623,6 +631,13 @@ private struct SettingsView: View {
                     Text("Audio")
                 } footer: {
                     Text("The microphone key makes the iPhone the computer's microphone (it needs the free VB-CABLE driver there, or BlackHole on a Mac). The headphones key plays the computer's sound on the iPhone.")
+                }
+                Section {
+                    ComputerAppRows()
+                } header: {
+                    Text("On your computer")
+                } footer: {
+                    Text("Open the link on the computer, or send it there with the share button.")
                 }
                 AboutSection()
             }

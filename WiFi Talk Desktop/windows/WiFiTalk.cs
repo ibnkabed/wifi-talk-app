@@ -35,8 +35,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("WiFi Talk")]
 [assembly: AssemblyCompany("IbnKabed")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 IbnKabed")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace WiFiTalk
 {
@@ -170,6 +170,8 @@ namespace WiFiTalk
                 { store.Reset(); server.DropAll(); Refresh(); ShowInfo(); }
             });
             m.Items.Add(new ToolStripSeparator());
+            m.Items.Add("Get WiFi Talk for Android", null, (s, e) => OpenPage(PhoneApp.Android));
+            m.Items.Add("Get WiFi Talk for iPhone", null, (s, e) => OpenPage(PhoneApp.IPhone));
             m.Items.Add("Support", null, (s, e) => OpenSupport());
             m.Items.Add("Close WiFi Talk", null, (s, e) => Quit());   // Closes at once, with no confirmation box (owner 2026-12-16, windows-dev.md)
         }
@@ -179,6 +181,11 @@ namespace WiFiTalk
         {
             var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
             var url = "https://ibnkabed-support.pages.dev/?app=wifi-talk&v=" + v.ToString(3) + "&os=windows&lang=en";
+            OpenPage(url);
+        }
+
+        internal static void OpenPage(string url)
+        {
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { }
         }
 
@@ -221,7 +228,112 @@ namespace WiFiTalk
         }
     }
 
-    /// The only window: the computer's address and the PIN to type on the phone.
+    /// Where the phone app is found. The addresses are fixed: the page behind them sends each phone to the right place.
+    static class PhoneApp
+    {
+        public const string Android = "https://wifi-talk.pages.dev/get/android";
+        public const string IPhone = "https://wifi-talk.pages.dev/get/iphone";
+
+        /// The two addresses as codes for the phone's camera: one row of squares a line, # is dark.
+        static readonly string[] AndroidCode =
+        {
+            "#######...##.#..#..##.#######",
+            "#.....#.....####.##.#.#.....#",
+            "#.###.#.####..#.....#.#.###.#",
+            "#.###.#.##..#######...#.###.#",
+            "#.###.#.#.#..#..#####.#.###.#",
+            "#.....#.##.#...#.#..#.#.....#",
+            "#######.#.#.#.#.#.#.#.#######",
+            "........##.##.###.###........",
+            "#.#####...#..###.#....#####..",
+            "##..#..##.###...#.#####.#...#",
+            "#.#...#.......##....#.###....",
+            "#..##..#.#..#...#.#......#.#.",
+            "#.######..#......#.......##..",
+            "...#.#..######..#.###.###...#",
+            "##...##.###..####........##..",
+            "#..#.#..#.#..#.#.....#.##..#.",
+            ".#.#..##...##.##.#..#....##..",
+            "#...#..#.###....#..######.#.#",
+            "#.#.######.##..###...#.##.#..",
+            "#.#.#..##.#...#.#.###......#.",
+            "####..#.###......########.###",
+            "........#.#####..##.#...#####",
+            "#######..#...###.#.##.#.###..",
+            "#.....#.##.#.#.##...#...#...#",
+            "#.###.#.####..####..#####.#..",
+            "#.###.#.#...##..#.###....####",
+            "#.###.#.#....#.###..########.",
+            "#.....#..##.##.##...#.##.#.#.",
+            "#######.#.######.#.#.#.####.."
+        };
+
+        static readonly string[] IPhoneCode =
+        {
+            "#######.#.###.#..#....#######",
+            "#.....#.#.......####..#.....#",
+            "#.###.#.#..#.#.....##.#.###.#",
+            "#.###.#...#..#.####.#.#.###.#",
+            "#.###.#.##.##.#.#.##..#.###.#",
+            "#.....#....#..#.#...#.#.....#",
+            "#######.#.#.#.#.#.#.#.#######",
+            ".........#...#....#..........",
+            "#..########..#..##.#.#..#.###",
+            ".#.#...#####.###..##....#.##.",
+            "#.#.###.#..###.#.#....#.#.#..",
+            "##..##.#..####..###..###.#..#",
+            "###.###.##..##.#...##.##....#",
+            ".##.##.#.#...####.#..########",
+            "#...#.#...#..#.#...#..#...#.#",
+            ".##.....##..#...#...#.###.#.#",
+            "####.##...#.#.#........#.#...",
+            "####...#....####.#.##...#.##.",
+            "##.####..##.#..#...####.##..#",
+            "####.#.####...###.#..#...##..",
+            "#####.#.###..##.###.########.",
+            "........####..#####.#...##...",
+            "#######.###.#.##...##.#.##...",
+            "#.....#.#..#..#..#..#...#....",
+            "#.###.#.#..#####...#######..#",
+            "#.###.#.#.####.##.#..#......#",
+            "#.###.#...####.#.#.###.##.###",
+            "#.....#..##.###......#.#.##.#",
+            "#######.#.#.#..#...###..##..."
+        };
+
+        /// A code with the phone's name under it; both open the page.
+        public static Control Card(string name, bool android)
+        {
+            string url = android ? Android : IPhone;
+            var card = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 24, 0) };
+            var code = new CodeBox(android ? AndroidCode : IPhoneCode) { Size = new Size(132, 132), Cursor = Cursors.Hand, AccessibleName = "Code that opens WiFi Talk for " + name };
+            var link = new LinkLabel { Text = name, AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+            code.Click += (s, e) => TrayApp.OpenPage(url);
+            link.LinkClicked += (s, e) => TrayApp.OpenPage(url);
+            card.Controls.Add(code);
+            card.Controls.Add(link);
+            return card;
+        }
+
+        class CodeBox : Control
+        {
+            readonly string[] rows;
+            public CodeBox(string[] rows) { this.rows = rows; SetStyle(ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true); }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                // whole pixels for every square, and the quiet border of four squares a camera needs
+                int n = rows.Length + 8, size = Math.Max(1, Math.Min(Width, Height) / n);
+                int left = (Width - size * rows.Length) / 2, top = (Height - size * rows.Length) / 2;
+                e.Graphics.Clear(Color.White);
+                for (int y = 0; y < rows.Length; y++)
+                    for (int x = 0; x < rows.Length; x++)
+                        if (rows[y][x] == '#') e.Graphics.FillRectangle(Brushes.Black, left + x * size, top + y * size, size, size);
+            }
+        }
+    }
+
+    /// The only window: the computer's address, the PIN to type on the phone, and where the phone app is found.
     class InfoForm : Form
     {
         readonly Label body = new Label();
@@ -238,7 +350,14 @@ namespace WiFiTalk
             AutoSize = true; AutoSizeMode = AutoSizeMode.GrowAndShrink;
             body.AutoSize = true;
             body.MaximumSize = new Size(520, 0);
-            Controls.Add(body);
+            var page = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Location = new Point(16, 16) };
+            var codes = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false };
+            codes.Controls.Add(PhoneApp.Card("Android", true));
+            codes.Controls.Add(PhoneApp.Card("iPhone", false));
+            page.Controls.Add(body);
+            page.Controls.Add(new Label { AutoSize = true, Text = "No WiFi Talk on the phone yet? Point its camera at a code:" });
+            page.Controls.Add(codes);
+            Controls.Add(page);
             Icon = Art.TrayIcon(false);
             FormClosing += (s, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
         }
@@ -251,8 +370,8 @@ namespace WiFiTalk
             sb.AppendLine("Address:  " + string.Join("   or   ", Net.Addresses()));
             sb.AppendLine("PIN:  " + store.Pin);
             sb.AppendLine();
-            sb.AppendLine(phones > 0 ? "● iPhone connected"
-                                     : "○ Waiting for the iPhone");
+            sb.AppendLine(phones > 0 ? "● Phone connected"
+                                     : "○ Waiting for the phone");
             sb.AppendLine("Paired phones: " + store.PhoneCount);
             body.Text = sb.ToString();
         }
@@ -604,7 +723,7 @@ namespace WiFiTalk
     static class Input
     {
         const uint KEYEVENTF_KEYUP = 0x2, KEYEVENTF_UNICODE = 0x4, KEYEVENTF_EXTENDEDKEY = 0x1;
-        const uint MOVE = 0x1, LDOWN = 0x2, LUP = 0x4, RDOWN = 0x8, RUP = 0x10, MDOWN = 0x20, MUP = 0x40, WHEEL = 0x800, HWHEEL = 0x1000;
+        const uint MOVE = 0x1, VIRTUALDESK = 0x4000, ABSOLUTE = 0x8000, LDOWN = 0x2, LUP = 0x4, RDOWN = 0x8, RUP = 0x10, MDOWN = 0x20, MUP = 0x40, WHEEL = 0x800, HWHEEL = 0x1000;
 
         static readonly Dictionary<string, ushort> Keys = new Dictionary<string, ushort>(StringComparer.OrdinalIgnoreCase)
         {
@@ -680,13 +799,48 @@ namespace WiFiTalk
 
         static double restX, restY, restWheel, restHWheel;
 
+        static readonly object moving = new object();
+
         /// Moves by a fractional amount; what is under a pixel is carried to the next move.
+        ///
+        /// The phone's units are those of an unscaled screen, so they are multiplied by the scale of the screen the
+        /// pointer is on (3 at 300%): the same finger crosses the same part of any screen. The pointer is then put on
+        /// an exact pixel. A relative move would pass through Windows' own pointer acceleration on top of the phone's,
+        /// which makes slow movement stick and fast movement jump.
         public static void Move(double dx, double dy)
         {
-            restX += dx; restY += dy;
-            int x = (int)Math.Truncate(restX), y = (int)Math.Truncate(restY);
-            restX -= x; restY -= y;
-            if (x != 0 || y != 0) Send(new List<Native.INPUT> { Mouse(MOVE, x, y, 0) });
+            lock (moving)
+            {
+                Native.POINT at;
+                if (!Native.GetCursorPos(out at)) return;   // the lock screen or an administrator's question is in front
+                double scale = ScaleAt(at);
+                restX += dx * scale; restY += dy * scale;
+                // no finger crosses more than this in one packet, and a number past an int must not turn the pointer round
+                restX = Math.Max(-100000, Math.Min(100000, restX)); restY = Math.Max(-100000, Math.Min(100000, restY));
+                int x = (int)Math.Truncate(restX), y = (int)Math.Truncate(restY);
+                restX -= x; restY -= y;
+                if (x == 0 && y == 0) return;
+                int left = Native.GetSystemMetrics(76), top = Native.GetSystemMetrics(77);   // all the screens together
+                int width = Math.Max(1, Native.GetSystemMetrics(78)), height = Math.Max(1, Native.GetSystemMetrics(79));
+                x = Math.Min(Math.Max(at.X + x - left, 0), width - 1);
+                y = Math.Min(Math.Max(at.Y + y - top, 0), height - 1);
+                Send(new List<Native.INPUT> { Mouse(MOVE | ABSOLUTE | VIRTUALDESK, OnPixel(x, width), OnPixel(y, height), 0) });
+            }
+        }
+
+        /// The 0..65535 coordinate that lands on this very pixel, aimed inside it and not at its edge: one pixel off
+        /// on every packet would be a pointer that creeps.
+        static int OnPixel(int offset, int size) { return (int)((offset + 0.3) * 65536 / size); }
+
+        static double ScaleAt(Native.POINT p)
+        {
+            try
+            {
+                uint x, y;
+                if (Native.GetDpiForMonitor(Native.MonitorFromPoint(p, 2), 0, out x, out y) == 0 && x > 0) return x / 96.0;
+            }
+            catch (Exception) { }   // before Windows 8.1 there is no scale for each screen
+            return 1;
         }
 
         public static void Click(string button, int times)
@@ -1059,6 +1213,12 @@ namespace WiFiTalk
         [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint n, INPUT[] inputs, int size);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern short VkKeyScan(char c);
         [DllImport("user32.dll")] public static extern bool LockWorkStation();
+        [StructLayout(LayoutKind.Sequential)]
+        public struct POINT { public int X; public int Y; }
+        [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll")] public static extern int GetSystemMetrics(int index);
+        [DllImport("user32.dll")] public static extern IntPtr MonitorFromPoint(POINT p, uint flags);
+        [DllImport("shcore.dll")] public static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint x, out uint y);
         [DllImport("user32.dll")] public static extern bool DestroyIcon(IntPtr h);
 
         [StructLayout(LayoutKind.Sequential)]

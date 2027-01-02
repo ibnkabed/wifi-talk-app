@@ -25,7 +25,7 @@ No AI model, no account, no cloud: the phone app (iPhone or Android) and a tiny 
 Everything is on one screen of the phone app, the same on iPhone and Android:
 
 - **Keyboard:** type in the box and every letter goes straight to the computer's active field, in any language the iPhone has. Below it are Esc, Tab, Ctrl, Shift, Alt and the arrow keys. Connected to a Mac, the keys become Ctrl ⌃, Opt ⌥, Cmd ⌘ and Shift ⇧.
-- **Trackpad:** slide to move, tap to click, use two fingers to scroll and right-click, and long-press to drag.
+- **Trackpad:** slide to move, tap to click, use two fingers to scroll and right-click, and tap, then slide, to drag.
 - **Clipboard:** copy the iPhone's clipboard to the computer, or get the computer's clipboard on the iPhone.
 - **Paste snippets:** saved texts typed into the computer with one tap.
 - **Files:** browse the `WiFi Talk` folder inside the computer's Downloads, fetch a file to the iPhone, or send a file, a photo or a camera shot to the computer.

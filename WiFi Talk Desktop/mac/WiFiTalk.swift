@@ -18,6 +18,7 @@ import AppKit
 import AVFoundation
 import Carbon.HIToolbox
 import CoreAudio
+import CoreImage
 import IOKit.pwr_mgt
 import ServiceManagement
 
@@ -129,6 +130,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("Open at Login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
         add("Unpair All Phones (New PIN)…", #selector(unpair))
         menu.addItem(.separator())
+        add("Get WiFi Talk for Android", #selector(openAndroid))
+        add("Get WiFi Talk for iPhone", #selector(openIPhone))
         add("Support", #selector(openSupport))
         add("Close WiFi Talk", #selector(close))   // closes at once, with no question
     }
@@ -146,6 +149,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         NSWorkspace.shared.open(URL(string: "https://ibnkabed-support.pages.dev/?app=wifi-talk&v=\(v)&os=mac&lang=en")!)
     }
+
+    @objc private func openAndroid() { NSWorkspace.shared.open(PhoneApp.android) }
+    @objc private func openIPhone() { NSWorkspace.shared.open(PhoneApp.iPhone) }
 
     @objc private func toggleLogin() {
         do {
@@ -177,7 +183,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 }
 
-/// The only window: the computer's address, the PIN to type on the phone, and the permission macOS wants.
+/// Where the phone app is found. The addresses are fixed: the page behind them sends each phone to the right place.
+enum PhoneApp {
+    static let android = URL(string: "https://wifi-talk.pages.dev/get/android")!
+    static let iPhone = URL(string: "https://wifi-talk.pages.dev/get/iphone")!
+
+    /// The address as a code for the phone's camera, with the phone's name on a button under it.
+    static func card(_ name: String, _ url: URL, _ target: AnyObject, _ action: Selector) -> NSView {
+        let view = NSImageView()
+        view.widthAnchor.constraint(equalToConstant: 124).isActive = true
+        view.heightAnchor.constraint(equalToConstant: 124).isActive = true
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor.white.cgColor   // the quiet border a camera needs, in the dark look too
+        view.setAccessibilityLabel("Code that opens WiFi Talk for \(name)")
+        if let filter = CIFilter(name: "CIQRCodeGenerator") {
+            filter.setValue(Data(url.absoluteString.utf8), forKey: "inputMessage")
+            filter.setValue("M", forKey: "inputCorrectionLevel")
+            if let small = filter.outputImage {
+                let big = small.transformed(by: CGAffineTransform(scaleX: 8, y: 8))
+                if let drawn = CIContext().createCGImage(big, from: big.extent) {
+                    view.image = NSImage(cgImage: drawn, size: NSSize(width: 108, height: 108))
+                }
+            }
+        }
+        let card = NSStackView(views: [view, NSButton(title: name, target: target, action: action)])
+        card.orientation = .vertical
+        card.spacing = 6
+        return card
+    }
+}
+
+/// The only window: the computer's address, the PIN to type on the phone, the permission macOS wants, and where the phone app is found.
 final class InfoWindow: NSWindow {
     private let body = NSTextField(wrappingLabelWithString: "")
     private let permission = NSTextField(wrappingLabelWithString: "")
@@ -193,7 +229,12 @@ final class InfoWindow: NSWindow {
         permission.font = .systemFont(ofSize: 13)
         open.target = self
         open.action = #selector(askForPermission)
-        let stack = NSStackView(views: [body, permission, open])
+        let codes = NSStackView(views: [PhoneApp.card("Android", PhoneApp.android, self, #selector(openAndroid)),
+                                        PhoneApp.card("iPhone", PhoneApp.iPhone, self, #selector(openIPhone))])
+        codes.spacing = 24
+        let missing = NSTextField(wrappingLabelWithString: "No WiFi Talk on the phone yet? Point its camera at a code:")
+        missing.font = .systemFont(ofSize: 13)
+        let stack = NSStackView(views: [body, permission, open, missing, codes])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
@@ -218,6 +259,9 @@ final class InfoWindow: NSWindow {
         Paired phones: \(store.phoneCount)
         """
     }
+
+    @objc private func openAndroid() { NSWorkspace.shared.open(PhoneApp.android) }
+    @objc private func openIPhone() { NSWorkspace.shared.open(PhoneApp.iPhone) }
 
     private func showPermission() {
         let ok = AXIsProcessTrusted()
@@ -641,7 +685,7 @@ enum Input {
         Date().timeIntervalSince(pointAt) < 0.25 ? point : CGEvent(source: nil)?.location ?? point
     }
 
-    /// Moves by screen pixels, as on Windows: a Retina screen has two in a point.
+    /// Moves by the screen's points, whatever its scale: a Retina screen is crossed as fast as any other, as on Windows.
     static func move(_ dx: Double, _ dy: Double) {
         let from = here()
         var count: UInt32 = 0
@@ -649,8 +693,7 @@ enum Input {
         CGGetActiveDisplayList(16, &ids, &count)
         let screens = ids.prefix(Int(count)).map { CGDisplayBounds($0) }
         let current = ids.prefix(Int(count)).first { CGDisplayBounds($0).contains(from) } ?? CGMainDisplayID()
-        let scale = CGDisplayCopyDisplayMode(current).map { Double($0.pixelWidth) / Double(max(1, $0.width)) } ?? 1
-        var to = CGPoint(x: from.x + dx / scale, y: from.y + dy / scale)
+        var to = CGPoint(x: from.x + dx, y: from.y + dy)
         if !screens.contains(where: { $0.contains(to) }) {
             let b = CGDisplayBounds(current)
             to = CGPoint(x: min(max(to.x, b.minX), b.maxX - 1), y: min(max(to.y, b.minY), b.maxY - 1))

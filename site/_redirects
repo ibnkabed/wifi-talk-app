@@ -1,0 +1,5 @@
+# The addresses inside the apps. Only the right side changes, for example to a store that accepts an app.
+/get/windows  /#windows  302
+/get/mac      /#mac      302
+/get/android  /#android  302
+/get/iphone   /#iphone   302

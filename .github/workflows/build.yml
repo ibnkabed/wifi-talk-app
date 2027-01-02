@@ -27,6 +27,8 @@ jobs:
           Start-Sleep 4
           python "WiFi Talk Desktop/windows/test_companion.py"
           $code = $LASTEXITCODE
+          python "WiFi Talk Desktop/windows/test_pointer.py" screens
+          $code = $code + $LASTEXITCODE
           Stop-Process -Id $p.Id -Force
           exit $code
 
@@ -35,6 +37,13 @@ jobs:
           name: WiFiTalk-Windows
           path: WiFi Talk Desktop/windows/WiFiTalk.exe
           if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screens
+          path: screens
           retention-days: 14
 
   iphone-app:

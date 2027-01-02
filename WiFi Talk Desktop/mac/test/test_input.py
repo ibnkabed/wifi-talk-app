@@ -107,7 +107,7 @@ time.sleep(.4)
 corner = json.loads(subprocess.check_output([PROBE, "--pointer"], text=True))
 check("the pointer stops at the corner of the screen", corner["x"] < 1 and corner["y"] < 1, corner)
 for _ in range(100):   # the phone's own way: many small moves, no answers
-    link.send_json(sock, {"id": next(ids), "q": True, "do": [{"t": "move", "dx": width * scale / 200, "dy": height * scale / 200}]})
+    link.send_json(sock, {"id": next(ids), "q": True, "do": [{"t": "move", "dx": width / 200, "dy": height / 200}]})
 run({"t": "ping"})
 time.sleep(.4)
 mid = json.loads(subprocess.check_output([PROBE, "--pointer"], text=True))

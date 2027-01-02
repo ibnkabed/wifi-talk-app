@@ -119,6 +119,11 @@ final class WiFiTalkUITests: XCTestCase {
         if !app.buttons["connection"].waitForExistence(timeout: 3) {
             let fields = app.textFields
             XCTAssertTrue(fields.element(boundBy: 0).waitForExistence(timeout: 10))
+            for id in ["get-windows", "get-mac"] {
+                let link = app.descendants(matching: .any)[id].firstMatch
+                XCTAssertTrue(link.exists && link.isHittable, "no way to the computer's part: \(id)")
+            }
+            step("the computer's part, before pairing")
             enter(fields.element(boundBy: 0), "127.0.0.1")
             enter(fields.element(boundBy: 1), "123456")
             XCTAssertTrue(app.buttons["Connect"].isEnabled, "Connect stays off")
@@ -273,6 +278,10 @@ final class WiFiTalkUITests: XCTestCase {
         button("settings").tap()
         XCTAssertTrue(app.staticTexts["Connection"].waitForExistence(timeout: 5) || app.navigationBars.firstMatch.waitForExistence(timeout: 5), "the settings open")
         XCTAssertFalse(app.staticTexts["Built-in AI"].exists, "this version has no AI section")
+        let computer = app.descendants(matching: .any)["get-mac"].firstMatch
+        for _ in 0..<6 where !computer.exists { app.swipeUp() }
+        XCTAssertTrue(computer.exists, "the links to the computer's part")
+        step("settings: the computer's part")
         let support = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Support'")).firstMatch
         for _ in 0..<6 where !support.exists { app.swipeUp() }
         XCTAssertTrue(support.exists, "the support row")
