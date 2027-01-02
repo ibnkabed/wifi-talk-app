@@ -1,4 +1,4 @@
-# The Mac companion (mac/): builds "WiFi Talk.app" for Apple silicon and Intel, runs it, checks the protocol against it
+# The Mac companion (WiFi Talk Desktop/mac): builds "WiFi Talk.app" for Apple silicon and Intel, runs it, checks the protocol against it
 # with harmless actions, and makes the DMG. Started by hand; what it really types and clicks is checked by mac-test.yml.
 name: Mac companion
 
@@ -17,26 +17,26 @@ jobs:
 
       - name: Build the app and the DMG
         run: |
-          bash mac/build.sh dmg
-          lipo -archs "mac/dist/WiFi Talk.app/Contents/MacOS/WiFiTalk"
-          hdiutil verify mac/dist/WiFiTalk-Mac.dmg
+          bash "WiFi Talk Desktop/mac/build.sh" dmg
+          lipo -archs "WiFi Talk Desktop/mac/dist/WiFi Talk.app/Contents/MacOS/WiFiTalk"
+          hdiutil verify "WiFi Talk Desktop/mac/dist/WiFiTalk-Mac.dmg"
 
       - name: Check the version inside the app
-        run: python3 ci/version_guard.py verify "mac/dist/WiFi Talk.app/Contents/Info.plist" Mac
+        run: python3 ci/version_guard.py verify "WiFi Talk Desktop/mac/dist/WiFi Talk.app/Contents/Info.plist" Mac
 
       - name: Install it, open it and check the protocol
         run: |
-          ditto "mac/dist/WiFi Talk.app" "/Applications/WiFi Talk.app"
+          ditto "WiFi Talk Desktop/mac/dist/WiFi Talk.app" "/Applications/WiFi Talk.app"
           open "/Applications/WiFi Talk.app"
           sleep 5
           pgrep -x WiFiTalk
-          CI=1 python3 windows/test_companion.py
+          CI=1 python3 "WiFi Talk Desktop/windows/test_companion.py"
 
       - uses: actions/upload-artifact@v4
         with:
           name: WiFiTalk-Mac
           path: |
-            mac/dist/WiFiTalk-Mac.dmg
-            mac/dist/WiFiTalk-Mac.dmg.sha256
+            WiFi Talk Desktop/mac/dist/WiFiTalk-Mac.dmg
+            WiFi Talk Desktop/mac/dist/WiFiTalk-Mac.dmg.sha256
           if-no-files-found: error
           retention-days: 14

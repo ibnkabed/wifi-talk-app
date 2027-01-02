@@ -13,15 +13,15 @@
   },
   "Mac": {
     "version": [
-      ["mac/Info.plist", "CFBundleShortVersionString</key>\\s*<string>([^<]+)"]
+      ["WiFi Talk Desktop/mac/Info.plist", "CFBundleShortVersionString</key>\\s*<string>([^<]+)"]
     ],
-    "paths": ["mac"]
+    "paths": ["WiFi Talk Desktop/mac"]
   },
   "Windows": {
     "version": [
-      ["windows/WiFiTalk.cs", "AssemblyVersion\\(\"([^\"]+)\""],
-      ["windows/WiFiTalk.cs", "AssemblyFileVersion\\(\"([^\"]+)\""]
+      ["WiFi Talk Desktop/windows/WiFiTalk.cs", "AssemblyVersion\\(\"([^\"]+)\""],
+      ["WiFi Talk Desktop/windows/WiFiTalk.cs", "AssemblyFileVersion\\(\"([^\"]+)\""]
     ],
-    "paths": ["windows"]
+    "paths": ["WiFi Talk Desktop/windows"]
   }
 }

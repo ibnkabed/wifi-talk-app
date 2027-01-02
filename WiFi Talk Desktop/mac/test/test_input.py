@@ -1,8 +1,8 @@
 """Checks what a phone's actions really do on a Mac: every key, click, drag and scroll is sent to the running companion
 over the network and read back from a window that writes down what it received (probe.swift).
 
-    python3 mac/test/test_input.py <probe binary> denied    before Accessibility is allowed: a clear refusal
-    python3 mac/test/test_input.py <probe binary> allowed   after: keyboard, mouse, sound out and microphone in
+    python3 "WiFi Talk Desktop/mac/test/test_input.py" <probe binary> denied    before Accessibility is allowed: a clear refusal
+    python3 "WiFi Talk Desktop/mac/test/test_input.py" <probe binary> allowed   after: keyboard, mouse, sound out and microphone in
 """
 import json
 import math

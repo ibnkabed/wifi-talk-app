@@ -18,14 +18,14 @@ jobs:
 
       - name: Build WiFiTalk.exe with the C# compiler built into Windows
         shell: pwsh
-        run: ./windows/build.ps1
+        run: '& "./WiFi Talk Desktop/windows/build.ps1"'
 
       - name: Run the companion and test its protocol
         shell: pwsh
         run: |
-          $p = Start-Process windows/WiFiTalk.exe -PassThru
+          $p = Start-Process "./WiFi Talk Desktop/windows/WiFiTalk.exe" -PassThru
           Start-Sleep 4
-          python windows/test_companion.py
+          python "WiFi Talk Desktop/windows/test_companion.py"
           $code = $LASTEXITCODE
           Stop-Process -Id $p.Id -Force
           exit $code
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: WiFiTalk-Windows
-          path: windows/WiFiTalk.exe
+          path: WiFi Talk Desktop/windows/WiFiTalk.exe
           if-no-files-found: error
           retention-days: 14
 

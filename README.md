@@ -68,7 +68,7 @@ The phone app must be version 1.1 or later to show the Mac's keys.
 3. The first time, on the iPhone: turn on Developer Mode (Settings › Privacy & Security), then trust your account (Settings › General › VPN & Device Management).
 4. Open WiFi Talk, then enter the computer's address and PIN. Both devices must be on the same Wi-Fi.
 
-With a free Apple Account an installed app runs for 7 days. Downloadal renews it by itself every 5 days (a setting you can change) when the iPhone is on the same Wi-Fi (or the cable). Your password goes to Apple only, and is kept in Windows Credential Manager only if you tick "Remember". Downloadal's source code is in [ibnkabed/downloadal](https://github.com/ibnkabed/downloadal).
+With a free Apple Account an installed app runs for 7 days. Downloadal renews it by itself every 5 days (a setting you can change) when the iPhone is on the same Wi-Fi (or the cable). Your password goes to Apple only, and is kept in Windows Credential Manager only if you tick "Remember". Downloadal's source code is in [ibnkabed/downloadal-desktop](https://github.com/ibnkabed/downloadal-desktop).
 
 From a Mac, or to use another sideloading tool, `WiFiTalk-unsigned.ipa` stays in the release.
 
@@ -80,12 +80,12 @@ Download `WiFiTalk.apk` from the same release and open it on the phone (allow in
 
 - **Local network only:** the companion accepts connections only from the local network, never from the internet.
 - **Pairing:** a phone pairs once with the PIN shown on the computer, and then uses a private token. After five wrong PINs, pairing locks for a minute. **Unpair all phones** makes a new PIN and drops every paired phone.
-- **Fixed actions:** the companion runs only the fixed set of actions in [`windows/WiFiTalk.cs`](windows/WiFiTalk.cs) or [`mac/WiFiTalk.swift`](mac/WiFiTalk.swift), and nothing the phone could send runs a shell command or opens a program.
+- **Fixed actions:** the companion runs only the fixed set of actions in [`WiFi Talk Desktop/windows/WiFiTalk.cs`](WiFi%20Talk%20Desktop/windows/WiFiTalk.cs) or [`WiFi Talk Desktop/mac/WiFiTalk.swift`](WiFi%20Talk%20Desktop/mac/WiFiTalk.swift), and nothing the phone could send runs a shell command or opens a program.
 
 ## Build it yourself
 
-- **Windows:** run `windows/build.ps1`. It uses the C# compiler that ships with Windows, so there is no SDK to install. Then run `windows/test_companion.py` against the running program to check the protocol.
-- **Mac:** run `bash mac/build.sh` with Xcode's command line tools; it is one Swift file with no package. `windows/test_companion.py` checks its protocol too, and [`.github/workflows/mac-test.yml`](.github/workflows/mac-test.yml) checks that every key, click and sound really arrives.
+- **Windows:** run `WiFi Talk Desktop/windows/build.ps1`. It uses the C# compiler that ships with Windows, so there is no SDK to install. Then run `WiFi Talk Desktop/windows/test_companion.py` against the running program to check the protocol.
+- **Mac:** run `bash "WiFi Talk Desktop/mac/build.sh"` with Xcode's command line tools; it is one Swift file with no package. `WiFi Talk Desktop/windows/test_companion.py` checks its protocol too, and [`.github/workflows/mac-test.yml`](.github/workflows/mac-test.yml) checks that every key, click and sound really arrives.
 - **Android:** [`android/`](android), Kotlin and Jetpack Compose with Gradle. [`.github/workflows/android.yml`](.github/workflows/android.yml) builds it and presses every control in an Android emulator against the same `tests/mock_companion.py`.
 - **iPhone:** [XcodeGen](https://github.com/yonaskolb/XcodeGen) with `ios/project.yml`; the app uses no third-party package. GitHub Actions builds both in [`.github/workflows/build.yml`](.github/workflows/build.yml), and [`.github/workflows/simulator-test.yml`](.github/workflows/simulator-test.yml) presses every control in the iOS simulator against `tests/mock_companion.py`.
 

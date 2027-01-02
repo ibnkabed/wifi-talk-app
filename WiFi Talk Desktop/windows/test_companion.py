@@ -1,6 +1,6 @@
 """Checks a running companion (WiFiTalk.exe, or WiFi Talk on a Mac) over the network, with harmless actions only.
 
-Run the companion first, then:  python windows/test_companion.py [address]
+Run the companion first, then:  python "WiFi Talk Desktop/windows/test_companion.py" [address]
 It pairs with the PIN from its settings.txt, checks a wrong PIN is refused, sets and reads
 the clipboard, sends a ping and an unknown action, and listens to the computer sound for two seconds.
 """

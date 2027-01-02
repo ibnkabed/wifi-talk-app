@@ -1,5 +1,5 @@
 # Builds WiFiTalk.exe with the C# compiler that ships with Windows (.NET Framework 4). No SDK to install.
-# Run:  pwsh -File windows\build.ps1
+# Run:  pwsh -File "WiFi Talk Desktop\windows\build.ps1"
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
@@ -12,7 +12,7 @@ $tray = "/resource:$(Join-Path $here 'wifitalk-tray.ico'),WiFiTalk.tray.ico"
 
 # A changed source never gets the version of the last Release (skipped where Python or the Git history is missing).
 if (Get-Command python -ErrorAction SilentlyContinue) {
-    python "$here\..\ci\version_guard.py" build Windows
+    python "$here\..\..\ci\version_guard.py" build Windows
     if ($LASTEXITCODE -eq 1) { exit 1 }
 }
 & $csc /nologo /target:winexe /optimize+ /platform:anycpu $refs $manifest $icon $tray "/out:$exe" $src

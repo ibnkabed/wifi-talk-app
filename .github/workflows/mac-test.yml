@@ -1,4 +1,4 @@
-# Tests the Mac companion as a phone uses it: real keys, clicks, drags and scrolls arriving in a window (mac/test),
+# Tests the Mac companion as a phone uses it: real keys, clicks, drags and scrolls arriving in a window (WiFi Talk Desktop/mac/test),
 # the Mac's sound going out and a phone's voice coming in through a virtual cable. The permissions a user gives in
 # System Settings are written into the test machine's own database.
 name: Mac companion test
@@ -24,9 +24,9 @@ jobs:
 
       - name: Build
         run: |
-          bash mac/build.sh
-          swiftc -swift-version 5 mac/test/probe.swift -o probe
-          ditto "mac/dist/WiFi Talk.app" "/Applications/WiFi Talk.app"
+          bash "WiFi Talk Desktop/mac/build.sh"
+          swiftc -swift-version 5 "WiFi Talk Desktop/mac/test/probe.swift" -o probe
+          ditto "WiFi Talk Desktop/mac/dist/WiFi Talk.app" "/Applications/WiFi Talk.app"
           mkdir -p screens
 
       - name: Install a virtual cable
@@ -44,8 +44,8 @@ jobs:
           sleep 5
           pgrep -x WiFiTalk
           screencapture -x screens/first-run.png
-          python3 windows/test_companion.py
-          python3 mac/test/test_input.py ./probe denied
+          python3 "WiFi Talk Desktop/windows/test_companion.py"
+          python3 "WiFi Talk Desktop/mac/test/test_input.py" ./probe denied
 
       - name: Give it the permissions
         run: |
@@ -69,8 +69,8 @@ jobs:
           open "/Applications/WiFi Talk.app"
           sleep 5
           screencapture -x screens/allowed.png
-          python3 windows/test_companion.py
-          python3 mac/test/test_input.py ./probe allowed
+          python3 "WiFi Talk Desktop/windows/test_companion.py"
+          python3 "WiFi Talk Desktop/mac/test/test_input.py" ./probe allowed
 
       - name: See the screen as it ended
         if: always()
