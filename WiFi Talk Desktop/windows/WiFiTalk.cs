@@ -35,6 +35,8 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("WiFi Talk")]
 [assembly: AssemblyCompany("IbnKabed")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 IbnKabed")]
+// Without this, .NET keeps its behaviour of 2010 for the program and draws the icon's PNG frames as coloured noise.
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6")]
 [assembly: AssemblyVersion("1.2.0.0")]
 [assembly: AssemblyFileVersion("1.2.0.0")]
 
@@ -306,7 +308,7 @@ namespace WiFiTalk
         {
             string url = android ? Android : IPhone;
             var card = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 24, 0) };
-            var code = new CodeBox(android ? AndroidCode : IPhoneCode) { Size = new Size(132, 132), Cursor = Cursors.Hand, AccessibleName = "Code that opens WiFi Talk for " + name };
+            var code = new CodeBox(android ? AndroidCode : IPhoneCode) { Cursor = Cursors.Hand, AccessibleName = "Code that opens WiFi Talk for " + name };
             var link = new LinkLabel { Text = name, AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
             code.Click += (s, e) => TrayApp.OpenPage(url);
             link.LinkClicked += (s, e) => TrayApp.OpenPage(url);
@@ -318,7 +320,12 @@ namespace WiFiTalk
         class CodeBox : Control
         {
             readonly string[] rows;
-            public CodeBox(string[] rows) { this.rows = rows; SetStyle(ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true); }
+            public CodeBox(string[] rows) { this.rows = rows; SetStyle(ControlStyles.ResizeRedraw | ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint, true); Fit(); }
+
+            protected override void OnFontChanged(EventArgs e) { base.OnFontChanged(e); Fit(); }
+
+            /// As large beside the text on a 300% screen as on any other: a fifth of a line of text for each square.
+            void Fit() { if (rows != null) { int side = (rows.Length + 8) * Math.Max(3, (Font.Height + 2) / 5); Size = new Size(side, side); } }
 
             protected override void OnPaint(PaintEventArgs e)
             {
@@ -355,7 +362,7 @@ namespace WiFiTalk
             codes.Controls.Add(PhoneApp.Card("Android", true));
             codes.Controls.Add(PhoneApp.Card("iPhone", false));
             page.Controls.Add(body);
-            page.Controls.Add(new Label { AutoSize = true, Text = "No WiFi Talk on the phone yet? Point its camera at a code:" });
+            page.Controls.Add(new Label { AutoSize = true, Margin = new Padding(3, 12, 3, 4), Text = "No WiFi Talk on the phone yet? Point its camera at a code:" });
             page.Controls.Add(codes);
             Controls.Add(page);
             Icon = Art.TrayIcon(false);

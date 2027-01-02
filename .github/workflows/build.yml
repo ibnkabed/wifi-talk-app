@@ -30,6 +30,11 @@ jobs:
           python "WiFi Talk Desktop/windows/test_pointer.py" screens
           $code = $code + $LASTEXITCODE
           Stop-Process -Id $p.Id -Force
+          # the display is now at its largest scale: how the window looks when the program starts there
+          $p = Start-Process "./WiFi Talk Desktop/windows/WiFiTalk.exe" -PassThru
+          Start-Sleep 4
+          python "WiFi Talk Desktop/windows/test_pointer.py" screens picture
+          Stop-Process -Id $p.Id -Force
           exit $code
 
       - uses: actions/upload-artifact@v4

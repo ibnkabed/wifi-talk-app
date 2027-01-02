@@ -2,6 +2,7 @@
 
 It moves the pointer and changes the display scale, so it is meant for a test machine (build.yml), not for a desk in use:
     python "WiFi Talk Desktop/windows/test_pointer.py" [folder for a picture at each scale]
+    python "WiFi Talk Desktop/windows/test_pointer.py" <folder> picture      only a picture, at the scale it finds
 """
 import ctypes
 import os
@@ -99,6 +100,21 @@ def biggest_screen():
         time.sleep(3)
 
 
+def picture(percent):
+    if len(sys.argv) < 2:
+        return
+    os.makedirs(sys.argv[1], exist_ok=True)
+    path = os.path.abspath(os.path.join(sys.argv[1], "%s-%s.png" % ("started" if sys.argv[2:] == ["picture"] else "window", percent)))
+    subprocess.run(["powershell", "-NoProfile", "-Command",
+                    "Add-Type -AssemblyName System.Drawing; $b = New-Object Drawing.Bitmap %d, %d; "
+                    "[Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save('%s')"
+                    % (user32.GetSystemMetrics(0), user32.GetSystemMetrics(1), path)])
+
+
+if sys.argv[2:] == ["picture"]:
+    picture(round(scale() * 100))
+    sys.exit(0)
+
 # ---- the phone
 
 sock = link.connect()
@@ -134,17 +150,6 @@ def trial(percent):
     start = move((-99999, -99999), (w / 2 / s, h / 2 / s))
     end = move(*[(.25, 0)] * 40)
     check(name + "forty nudges of a quarter make ten", abs(end[0] - start[0] - 10 * s) <= 1 and end[1] == start[1], (start, end))
-
-
-def picture(percent):
-    if len(sys.argv) < 2:
-        return
-    os.makedirs(sys.argv[1], exist_ok=True)
-    path = os.path.abspath(os.path.join(sys.argv[1], "window-%d.png" % percent))
-    subprocess.run(["powershell", "-NoProfile", "-Command",
-                    "Add-Type -AssemblyName System.Drawing; $b = New-Object Drawing.Bitmap %d, %d; "
-                    "[Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save('%s')"
-                    % (user32.GetSystemMetrics(0), user32.GetSystemMetrics(1), path)])
 
 
 # pointer precision is Windows' own acceleration; with it on, a relative move would fail these checks
