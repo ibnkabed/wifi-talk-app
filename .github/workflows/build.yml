@@ -31,6 +31,7 @@ jobs:
           $code = $code + $LASTEXITCODE
           Stop-Process -Id $p.Id -Force
           # the display is now at its largest scale: how the window looks when the program starts there
+          Remove-Item "$env:APPDATA/WiFi Talk/settings.txt"   # with no paired phone the window opens by itself
           $p = Start-Process "./WiFi Talk Desktop/windows/WiFiTalk.exe" -PassThru
           Start-Sleep 4
           python "WiFi Talk Desktop/windows/test_pointer.py" screens picture
